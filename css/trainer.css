@@ -1,6 +1,7 @@
 /* =========================================================
-   Daily Guide PWA v2 — AI Camera Trainer Styles
-   Dedicated persistent full-screen split-screen overlay
+   FormCoach AI — Spacious Split-Screen Camera Trainer Styles
+   Default 32% Upper Avatar / 68% Spacious Camera View
+   Zero caption/button overlap across all iOS safe-area insets
    ========================================================= */
 
 #aiTrainerOverlay {
@@ -42,14 +43,14 @@
   }
 }
 
-/* Slim Top Control Bar */
+/* Ultra-Slim Top Control Bar */
 .trainer-topbar {
   flex-shrink: 0;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
-  padding: calc(0.55rem + env(safe-area-inset-top)) 0.75rem 0.5rem;
+  gap: 6px;
+  padding: calc(0.18rem + env(safe-area-inset-top)) 0.65rem 0.38rem;
   background: #0b1120;
   border-bottom: 1px solid rgba(148, 163, 184, 0.14);
   z-index: 20;
@@ -62,35 +63,36 @@
 }
 
 .trainer-topbar-ex {
-  font-size: 0.85rem;
+  font-size: 0.82rem;
   font-weight: 700;
   letter-spacing: -0.01em;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
   color: #f8fafc;
+  line-height: 1.15;
 }
 
 .trainer-topbar-sub {
-  font-size: 0.68rem;
+  font-size: 0.66rem;
   color: #94a3b8;
   font-variant-numeric: tabular-nums;
   margin-top: 1px;
 }
 
 .trainer-icon-btn {
-  height: 32px;
-  padding: 0 10px;
-  border-radius: 10px;
+  height: 30px;
+  padding: 0 8px;
+  border-radius: 9px;
   border: 1px solid rgba(148, 163, 184, 0.2);
-  background: rgba(30, 41, 59, 0.75);
+  background: rgba(30, 41, 59, 0.78);
   color: #e2e8f0;
-  font-size: 0.75rem;
+  font-size: 0.72rem;
   font-weight: 600;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 4px;
+  gap: 3px;
   cursor: pointer;
   transition: transform 0.12s ease, background 0.15s ease;
 }
@@ -110,7 +112,7 @@
   border-color: rgba(239, 68, 68, 0.35);
 }
 
-/* Split Screen Container */
+/* Split Screen Container — Spacious Camera Default (32% / 68%) */
 .trainer-split {
   flex: 1;
   min-height: 0;
@@ -119,16 +121,27 @@
   position: relative;
 }
 
-/* UPPER HALF: Avatar Demo + Posture Correction Stage */
+/* UPPER HALF: Compact Studio Avatar + Live Posture Guide */
 .trainer-upper {
-  flex: 0 0 47%;
-  min-height: 0;
+  flex: 0 0 32%;
+  min-height: 168px;
   position: relative;
   background: radial-gradient(ellipse at 50% 42%, #13203b 0%, #0a1020 68%, #070b14 100%);
-  border-bottom: 2px solid #1e293b;
+  border-bottom: 1.5px solid rgba(56, 189, 248, 0.25);
   overflow: hidden;
   display: flex;
   flex-direction: column;
+  transition: flex-basis 0.22s ease;
+}
+
+.trainer-split.split-maxcam .trainer-upper {
+  flex: 0 0 23%;
+  min-height: 132px;
+}
+
+.trainer-split.split-balanced .trainer-upper {
+  flex: 0 0 44%;
+  min-height: 210px;
 }
 
 #trainerAvatarCanvas {
@@ -156,13 +169,13 @@
 
 .trainer-upper-hud-top {
   position: absolute;
-  top: 8px;
-  left: 10px;
-  right: 10px;
+  top: 6px;
+  left: 8px;
+  right: 8px;
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   justify-content: space-between;
-  gap: 8px;
+  gap: 6px;
   pointer-events: none;
   z-index: 12;
 }
@@ -171,10 +184,10 @@
   pointer-events: auto;
   display: inline-flex;
   align-items: center;
-  gap: 5px;
-  padding: 4px 9px;
-  border-radius: 9px;
-  font-size: 0.7rem;
+  gap: 4px;
+  padding: 3px 8px;
+  border-radius: 8px;
+  font-size: 0.66rem;
   font-weight: 700;
   letter-spacing: 0.01em;
   background: rgba(9, 13, 24, 0.78);
@@ -204,43 +217,43 @@
   transform: scale(0.96);
 }
 
-/* Posture Correction Banner pinned to bottom of Upper Half */
+/* Slim Single-Line Posture Correction Bar pinned neatly at bottom of Upper Half */
 .trainer-posture-bar {
   position: absolute;
-  left: 10px;
-  right: 10px;
-  bottom: 8px;
+  left: 8px;
+  right: 8px;
+  bottom: 6px;
   z-index: 12;
-  padding: 7px 11px;
-  border-radius: 12px;
+  padding: 5px 10px;
+  border-radius: 10px;
   background: rgba(9, 13, 24, 0.84);
   border: 1px solid rgba(148, 163, 184, 0.2);
   backdrop-filter: blur(10px);
   -webkit-backdrop-filter: blur(10px);
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 7px;
   transition: background 0.2s ease, border-color 0.2s ease;
 }
 
 .trainer-posture-bar.status-good {
-  background: rgba(16, 185, 129, 0.16);
-  border-color: rgba(52, 211, 153, 0.45);
+  background: rgba(16, 185, 129, 0.18);
+  border-color: rgba(52, 211, 153, 0.5);
 }
 
 .trainer-posture-bar.status-warn {
-  background: rgba(217, 119, 6, 0.24);
-  border-color: rgba(251, 191, 36, 0.65);
+  background: rgba(217, 119, 6, 0.28);
+  border-color: rgba(251, 191, 36, 0.7);
 }
 
 .trainer-posture-bar.status-bad {
-  background: rgba(220, 38, 38, 0.26);
-  border-color: rgba(248, 113, 113, 0.7);
+  background: rgba(220, 38, 38, 0.28);
+  border-color: rgba(248, 113, 113, 0.75);
 }
 
 .trainer-posture-dot {
-  width: 9px;
-  height: 9px;
+  width: 8px;
+  height: 8px;
   border-radius: 50%;
   flex-shrink: 0;
   background: #38bdf8;
@@ -251,14 +264,17 @@
 .trainer-posture-bar.status-bad .trainer-posture-dot { background: #ef4444; }
 
 .trainer-posture-text {
-  font-size: 0.78rem;
+  font-size: 0.73rem;
   font-weight: 600;
   line-height: 1.25;
   color: #f8fafc;
   flex: 1;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
-/* LOWER HALF: Live Camera Mirror + Pose Skeleton + Distance-Readable HUD */
+/* LOWER HALF: Spacious Edge-to-Edge Mirrored Camera + Pose Skeleton */
 .trainer-lower {
   flex: 1;
   min-height: 0;
@@ -276,6 +292,10 @@
   transform: scaleX(-1);
 }
 
+#trainerVideo.fit-contain {
+  object-fit: contain;
+}
+
 #trainerPoseCanvas {
   position: absolute;
   inset: 0;
@@ -285,12 +305,12 @@
   z-index: 4;
 }
 
-/* Distance-Readable Top Stats on Camera Feed */
+/* Compact Floating Corner Stats on Camera Feed (High readability, minimal obstruction) */
 .trainer-cam-hud-top {
   position: absolute;
-  top: 10px;
-  left: 10px;
-  right: 10px;
+  top: 8px;
+  left: 8px;
+  right: 8px;
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
@@ -300,18 +320,18 @@
 }
 
 .trainer-metric-card {
-  padding: 6px 12px;
-  border-radius: 14px;
-  background: rgba(6, 10, 20, 0.78);
+  padding: 5px 10px;
+  border-radius: 12px;
+  background: rgba(6, 10, 20, 0.72);
   border: 1px solid rgba(148, 163, 184, 0.22);
   backdrop-filter: blur(8px);
   -webkit-backdrop-filter: blur(8px);
   text-align: center;
-  min-width: 84px;
+  min-width: 74px;
 }
 
 .trainer-metric-label {
-  font-size: 0.62rem;
+  font-size: 0.58rem;
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.06em;
@@ -319,9 +339,9 @@
 }
 
 .trainer-metric-value {
-  font-size: 1.65rem;
+  font-size: 1.42rem;
   font-weight: 800;
-  line-height: 1.1;
+  line-height: 1.08;
   letter-spacing: -0.02em;
   font-variant-numeric: tabular-nums;
   color: #ffffff;
@@ -329,7 +349,7 @@
 }
 
 .trainer-metric-sub {
-  font-size: 0.72rem;
+  font-size: 0.65rem;
   font-weight: 600;
   color: #cbd5e1;
   font-variant-numeric: tabular-nums;
@@ -339,62 +359,70 @@
 .trainer-form-warn { color: #fbbf24; }
 .trainer-form-bad { color: #f87171; }
 
-/* Trainer Spoken Subtitle Pill */
-.trainer-caption-wrap {
+/* Unified Bottom Floating Dock (Caption + Slim Controls stacked — NEVER overlaps!) */
+.trainer-lower-dock {
   position: absolute;
-  left: 10px;
-  right: 10px;
-  bottom: 54px;
-  z-index: 11;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 14;
+  padding: 18px 8px max(8px, calc(env(safe-area-inset-bottom) - 10px));
+  background: linear-gradient(to top, rgba(5, 8, 16, 0.88) 45%, rgba(5, 8, 16, 0.45) 78%, rgba(5, 8, 16, 0));
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  pointer-events: none;
+}
+
+.trainer-caption-wrap {
   display: flex;
   justify-content: center;
   pointer-events: none;
 }
 
+.trainer-caption-wrap.hidden {
+  display: none !important;
+}
+
 .trainer-caption-pill {
   max-width: 100%;
-  padding: 7px 13px;
-  border-radius: 13px;
-  background: rgba(7, 11, 22, 0.86);
-  border: 1px solid rgba(148, 163, 184, 0.24);
+  padding: 5px 11px;
+  border-radius: 10px;
+  background: rgba(7, 11, 22, 0.82);
+  border: 1px solid rgba(148, 163, 184, 0.22);
   color: #f8fafc;
-  font-size: 0.8rem;
+  font-size: 0.74rem;
   font-weight: 600;
-  line-height: 1.3;
+  line-height: 1.25;
   text-align: center;
   backdrop-filter: blur(8px);
   -webkit-backdrop-filter: blur(8px);
 }
 
-/* Bottom Touch Controls Bar on Camera Feed */
 .trainer-bottom-controls {
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  z-index: 12;
-  padding: 8px 10px calc(8px + env(safe-area-inset-bottom));
-  background: linear-gradient(to top, rgba(5, 8, 16, 0.94) 65%, rgba(5, 8, 16, 0));
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 6px;
+  pointer-events: auto;
 }
 
 .trainer-ctrl-btn {
   flex: 1;
-  height: 36px;
+  height: 33px;
   border-radius: 10px;
-  border: 1px solid rgba(148, 163, 184, 0.22);
-  background: rgba(15, 23, 42, 0.85);
+  border: 1px solid rgba(148, 163, 184, 0.24);
+  background: rgba(15, 23, 42, 0.78);
   color: #f1f5f9;
-  font-size: 0.74rem;
+  font-size: 0.72rem;
   font-weight: 600;
   cursor: pointer;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 4px;
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
   transition: transform 0.12s ease, background 0.15s ease;
 }
 
@@ -403,18 +431,156 @@
 }
 
 .trainer-ctrl-btn.primary {
-  background: #2563eb;
+  background: rgba(37, 99, 235, 0.92);
   border-color: #3b82f6;
   color: #ffffff;
 }
 
 .trainer-ctrl-btn.accent-warn {
-  background: rgba(217, 119, 6, 0.25);
-  border-color: rgba(245, 158, 11, 0.5);
+  background: rgba(217, 119, 6, 0.28);
+  border-color: rgba(245, 158, 11, 0.55);
   color: #fde68a;
 }
 
-/* Calibration / Countdown / Rest / Boost / Setup Modal Layers inside Trainer Shell */
+/* Calibration Framing Overlay — Open Center (Never blocks your face!) */
+.trainer-calibration-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 12;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 10px calc(54px + max(8px, env(safe-area-inset-bottom) - 10px));
+  pointer-events: none;
+}
+
+.trainer-calibration-overlay.hidden {
+  display: none !important;
+}
+
+.trainer-calib-top {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+}
+
+.trainer-calib-checks {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  justify-content: center;
+}
+
+.trainer-calib-pill {
+  padding: 3px 9px;
+  border-radius: 999px;
+  font-size: 0.66rem;
+  font-weight: 700;
+  background: rgba(15, 23, 42, 0.82);
+  border: 1px solid rgba(148, 163, 184, 0.3);
+  color: #cbd5e1;
+  backdrop-filter: blur(6px);
+}
+
+.trainer-calib-pill.ok {
+  background: rgba(22, 163, 74, 0.32);
+  border-color: rgba(34, 197, 94, 0.75);
+  color: #bbf7d0;
+}
+
+/* Wide Open Corner-Bracket Reticle (88% wide, clear middle!) */
+.trainer-frame-box {
+  width: 88%;
+  flex: 1;
+  margin: 8px 0 6px;
+  border: 2px dashed rgba(148, 163, 184, 0.38);
+  border-radius: 18px;
+  position: relative;
+  transition: border-color 0.25s ease, background 0.25s ease;
+}
+
+.trainer-frame-box.locked {
+  border-style: solid;
+  border-color: #22c55e;
+  background: rgba(34, 197, 94, 0.06);
+}
+
+/* Big Center Countdown Overlay */
+.trainer-countdown-badge {
+  position: absolute;
+  inset: 0;
+  z-index: 18;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  background: rgba(5, 8, 16, 0.42);
+  pointer-events: none;
+}
+
+.trainer-countdown-badge.hidden {
+  display: none !important;
+}
+
+.trainer-countdown-num {
+  font-size: 4.4rem;
+  font-weight: 900;
+  line-height: 1;
+  color: #ffffff;
+  text-shadow: 0 8px 30px rgba(0, 0, 0, 0.65);
+  font-variant-numeric: tabular-nums;
+}
+
+.trainer-countdown-label {
+  margin-top: 8px;
+  padding: 5px 14px;
+  border-radius: 999px;
+  background: rgba(37, 99, 235, 0.92);
+  color: #ffffff;
+  font-size: 0.78rem;
+  font-weight: 700;
+}
+
+/* Inline Boost / Rest Banner Overlay */
+.trainer-stage-banner {
+  position: absolute;
+  inset: 0;
+  z-index: 22;
+  background: rgba(6, 10, 20, 0.84);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  text-align: center;
+  gap: 10px;
+}
+
+.trainer-stage-banner.hidden {
+  display: none !important;
+}
+
+.trainer-progress-track {
+  width: 100%;
+  height: 5px;
+  border-radius: 999px;
+  background: rgba(148, 163, 184, 0.22);
+  overflow: hidden;
+}
+
+.trainer-progress-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: #22c55e;
+  transition: width 0.15s linear;
+}
+
+/* Setup / Loading / Summary Modal Layers inside Trainer Shell */
 .trainer-modal-layer {
   position: absolute;
   inset: 0;
@@ -426,7 +592,7 @@
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  padding: 20px;
+  padding: 18px;
   text-align: center;
   overflow-y: auto;
 }
@@ -441,13 +607,13 @@
   background: #0f172a;
   border: 1px solid #1e293b;
   border-radius: 22px;
-  padding: 20px;
+  padding: 18px;
   box-shadow: 0 20px 50px rgba(0, 0, 0, 0.5);
   text-align: left;
 }
 
 .trainer-modal-card h2 {
-  font-size: 1.15rem;
+  font-size: 1.12rem;
   font-weight: 800;
   letter-spacing: -0.02em;
   color: #ffffff;
@@ -455,7 +621,7 @@
 }
 
 .trainer-modal-card p {
-  font-size: 0.82rem;
+  font-size: 0.8rem;
   line-height: 1.45;
   color: #94a3b8;
   margin: 6px 0 0;
@@ -463,10 +629,10 @@
 
 .trainer-cta-btn {
   width: 100%;
-  padding: 13px 16px;
+  padding: 12px 15px;
   border-radius: 14px;
   border: none;
-  font-size: 0.9rem;
+  font-size: 0.88rem;
   font-weight: 700;
   cursor: pointer;
   display: inline-flex;
@@ -494,135 +660,4 @@
 .trainer-cta-boost {
   background: #16a34a;
   color: #ffffff;
-}
-
-/* Framing Banner Overlay inside Lower Half (Calibration Mode) */
-.trainer-calibration-overlay {
-  position: absolute;
-  inset: 0;
-  z-index: 15;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: space-between;
-  padding: 14px 14px 58px;
-  pointer-events: none;
-}
-
-.trainer-calibration-overlay.hidden {
-  display: none !important;
-}
-
-.trainer-frame-box {
-  width: 72%;
-  flex: 1;
-  margin: 10px 0;
-  border: 2px dashed rgba(148, 163, 184, 0.55);
-  border-radius: 20px;
-  position: relative;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  transition: border-color 0.25s ease, background 0.25s ease;
-}
-
-.trainer-frame-box.locked {
-  border-style: solid;
-  border-color: #22c55e;
-  background: rgba(34, 197, 94, 0.08);
-}
-
-.trainer-calib-checks {
-  display: flex;
-  gap: 6px;
-  flex-wrap: wrap;
-  justify-content: center;
-}
-
-.trainer-calib-pill {
-  padding: 4px 9px;
-  border-radius: 999px;
-  font-size: 0.68rem;
-  font-weight: 700;
-  background: rgba(15, 23, 42, 0.84);
-  border: 1px solid rgba(148, 163, 184, 0.28);
-  color: #94a3b8;
-}
-
-.trainer-calib-pill.ok {
-  background: rgba(22, 163, 74, 0.26);
-  border-color: rgba(34, 197, 94, 0.65);
-  color: #bbf7d0;
-}
-
-/* Big Center Countdown Overlay */
-.trainer-countdown-badge {
-  position: absolute;
-  inset: 0;
-  z-index: 18;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  background: rgba(5, 8, 16, 0.45);
-  pointer-events: none;
-}
-
-.trainer-countdown-badge.hidden {
-  display: none !important;
-}
-
-.trainer-countdown-num {
-  font-size: 4.5rem;
-  font-weight: 900;
-  line-height: 1;
-  color: #ffffff;
-  text-shadow: 0 8px 30px rgba(0, 0, 0, 0.65);
-  font-variant-numeric: tabular-nums;
-}
-
-.trainer-countdown-label {
-  margin-top: 8px;
-  padding: 5px 14px;
-  border-radius: 999px;
-  background: rgba(37, 99, 235, 0.9);
-  color: #ffffff;
-  font-size: 0.8rem;
-  font-weight: 700;
-}
-
-/* Inline Boost / Rest Banner Overlay */
-.trainer-stage-banner {
-  position: absolute;
-  inset: 0;
-  z-index: 22;
-  background: rgba(6, 10, 20, 0.84);
-  backdrop-filter: blur(8px);
-  -webkit-backdrop-filter: blur(8px);
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  padding: 16px;
-  text-align: center;
-  gap: 10px;
-}
-
-.trainer-stage-banner.hidden {
-  display: none !important;
-}
-
-.trainer-progress-track {
-  width: 100%;
-  height: 6px;
-  border-radius: 999px;
-  background: rgba(148, 163, 184, 0.2);
-  overflow: hidden;
-}
-
-.trainer-progress-fill {
-  height: 100%;
-  border-radius: 999px;
-  background: #22c55e;
-  transition: width 0.15s linear;
 }

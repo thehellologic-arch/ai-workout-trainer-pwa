@@ -373,8 +373,8 @@ export class AvatarRenderer {
     // Subtle studio floor ellipse for grounding
     const isFloorEx = ["pushup", "plank", "side_plank", "crunch", "mountain_climber", "stretch_pump", "stretch_crab", "stretch_wipers"].includes(this.avatarKey);
     const cx = W * 0.5;
-    const cy = isFloorEx ? H * 0.44 : H * 0.49;
-    const scale = Math.min(W * 0.32, H * 0.34);
+    const cy = isFloorEx ? H * 0.42 : H * 0.46;
+    const scale = Math.min(W * 0.30, H * 0.34);
 
     const floorY = cy + scale * 0.92;
     ctx.save();

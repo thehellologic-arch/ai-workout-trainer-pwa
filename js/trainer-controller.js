@@ -80,31 +80,34 @@ class AITrainerController {
     this.root = document.getElementById("aiTrainerOverlay");
     if (!this.root) return;
 
+    this.splitModeIdx = 0; // 0: 32/68 spacious cam, 1: 23/77 max cam, 2: 44/56 balanced
     this.root.innerHTML = `
       <div class="trainer-shell">
-        <!-- Minimal Top Bar -->
+        <!-- Ultra-Slim Top Bar -->
         <div class="trainer-topbar">
           <button id="trExitBtn" type="button" class="trainer-icon-btn danger">✕ Exit</button>
           <div class="trainer-topbar-title">
             <div id="trExTitle" class="trainer-topbar-ex">AI Camera Trainer</div>
             <div id="trExSub" class="trainer-topbar-sub">Set 1 / 3 · Ready</div>
           </div>
-          <div style="display:flex;gap:6px;">
+          <div style="display:flex;gap:4px;">
+            <button id="trSplitBtn" type="button" class="trainer-icon-btn" title="Resize camera split">⇕</button>
+            <button id="trFitBtn" type="button" class="trainer-icon-btn" title="Wide camera fit">⊡</button>
             <button id="trMuteBtn" type="button" class="trainer-icon-btn" title="Toggle voice">🔊</button>
             <button id="trPauseBtn" type="button" class="trainer-icon-btn" title="Pause">⏸</button>
           </div>
         </div>
 
-        <!-- 50 / 50 Split Screen -->
-        <div class="trainer-split">
-          <!-- UPPER HALF: Avatar Demo + Posture Correction Stage -->
+        <!-- Spacious Split Screen (Default 32% Upper Avatar / 68% Camera View) -->
+        <div id="trSplitContainer" class="trainer-split">
+          <!-- UPPER STAGE: Compact Athletic Avatar + Live Posture Guide -->
           <div class="trainer-upper">
             <canvas id="trainerAvatarCanvas"></canvas>
             <div id="trYtWrap" class="trainer-yt-wrap hidden"></div>
 
             <div class="trainer-upper-hud-top">
               <span id="trPhaseChip" class="trainer-chip">AI Trainer Avatar</span>
-              <div style="display:flex;gap:6px;">
+              <div style="display:flex;gap:5px;">
                 <button id="trToggleYtBtn" type="button" class="trainer-chip trainer-chip-btn hidden">▶ Short</button>
                 <span id="trReadoutChip" class="trainer-chip">Ready</span>
               </div>
@@ -116,17 +119,17 @@ class AITrainerController {
             </div>
           </div>
 
-          <!-- LOWER HALF: Live Mirrored Camera + Pose Skeleton + HUD -->
+          <!-- LOWER STAGE: Spacious Edge-to-Edge Mirrored Camera + Pose Skeleton -->
           <div class="trainer-lower">
             <video id="trainerVideo" playsinline muted autoplay></video>
             <canvas id="trainerPoseCanvas"></canvas>
 
-            <!-- Top Distance-Readable Counters -->
+            <!-- Compact Floating Corner Counters -->
             <div id="trCamHudTop" class="trainer-cam-hud-top">
               <div class="trainer-metric-card">
                 <div id="trPrimaryLabel" class="trainer-metric-label">REPS</div>
-                <div id="trPrimaryValue" class="trainer-metric-value">0 / 12</div>
-                <div id="trPrimarySub" class="trainer-metric-sub">Set 1 of 3</div>
+                <div id="trPrimaryValue" class="trainer-metric-value">0 / 20</div>
+                <div id="trPrimarySub" class="trainer-metric-sub">Set 1 of 2</div>
               </div>
               <div class="trainer-metric-card">
                 <div class="trainer-metric-label">POSTURE</div>
@@ -135,17 +138,18 @@ class AITrainerController {
               </div>
             </div>
 
-            <!-- Calibration Framing Box -->
+            <!-- Open-Center Calibration Overlay (never blocks your face!) -->
             <div id="trCalibOverlay" class="trainer-calibration-overlay hidden">
-              <div class="trainer-calib-checks">
-                <span id="trChkHead" class="trainer-calib-pill">Head</span>
-                <span id="trChkTorso" class="trainer-calib-pill">Shoulders & Hips</span>
-                <span id="trChkLegs" class="trainer-calib-pill">Knees & Feet</span>
+              <div class="trainer-calib-top">
+                <div class="trainer-calib-checks">
+                  <span id="trChkHead" class="trainer-calib-pill">Head</span>
+                  <span id="trChkTorso" class="trainer-calib-pill">Shoulders & Hips</span>
+                  <span id="trChkLegs" class="trainer-calib-pill">Legs</span>
+                </div>
+                <span id="trCalibLockLabel" class="trainer-chip" style="font-size:0.72rem;padding:4px 10px;">Step back into view</span>
               </div>
-              <div id="trFrameBox" class="trainer-frame-box">
-                <span id="trCalibLockLabel" class="trainer-chip" style="font-size:0.78rem;">Step back into frame</span>
-              </div>
-              <div style="width:72%;">
+              <div id="trFrameBox" class="trainer-frame-box"></div>
+              <div style="width:88%;">
                 <div class="trainer-progress-track">
                   <div id="trCalibBar" class="trainer-progress-fill" style="width:0%"></div>
                 </div>
@@ -161,17 +165,17 @@ class AITrainerController {
             <!-- Inline Rest / Boost Banner -->
             <div id="trStageBanner" class="trainer-stage-banner hidden"></div>
 
-            <!-- Spoken Coach Caption -->
-            <div class="trainer-caption-wrap">
-              <div id="trCaptionPill" class="trainer-caption-pill">Put your phone on a tripod and step into view.</div>
-            </div>
-
-            <!-- Bottom Quick Controls -->
-            <div id="trBottomControls" class="trainer-bottom-controls">
-              <button id="trFaultTestBtn" type="button" class="trainer-ctrl-btn accent-warn hidden">⚡ Test Fault</button>
-              <button id="trRepPlusBtn" type="button" class="trainer-ctrl-btn">+1 Rep</button>
-              <button id="trFinishSetBtn" type="button" class="trainer-ctrl-btn primary">Done Set ✓</button>
-              <button id="trSkipExBtn" type="button" class="trainer-ctrl-btn">Skip Ex →</button>
+            <!-- Unified Bottom Dock (Caption cleanly stacked above controls — zero overlap!) -->
+            <div class="trainer-lower-dock">
+              <div id="trCaptionWrap" class="trainer-caption-wrap">
+                <div id="trCaptionPill" class="trainer-caption-pill">Put your phone on a tripod and step into view.</div>
+              </div>
+              <div id="trBottomControls" class="trainer-bottom-controls">
+                <button id="trFaultTestBtn" type="button" class="trainer-ctrl-btn accent-warn hidden">⚡ Test Fault</button>
+                <button id="trRepPlusBtn" type="button" class="trainer-ctrl-btn">+1 Rep</button>
+                <button id="trFinishSetBtn" type="button" class="trainer-ctrl-btn primary">Done Set ✓</button>
+                <button id="trSkipExBtn" type="button" class="trainer-ctrl-btn">Skip Ex →</button>
+              </div>
             </div>
           </div>
         </div>
@@ -192,6 +196,23 @@ class AITrainerController {
 
   _bindControls() {
     document.getElementById("trExitBtn").onclick = () => this.close();
+
+    document.getElementById("trSplitBtn").onclick = () => {
+      const modes = ["", "split-maxcam", "split-balanced"];
+      const labels = ["Spacious Cam (68%)", "Max Camera (77%)", "Balanced Split (56%)"];
+      this.splitModeIdx = (this.splitModeIdx + 1) % modes.length;
+      const splitEl = document.getElementById("trSplitContainer");
+      splitEl.className = "trainer-split" + (modes[this.splitModeIdx] ? ` ${modes[this.splitModeIdx]}` : "");
+      this._setCaption(`Layout: ${labels[this.splitModeIdx]}`);
+    };
+
+    document.getElementById("trFitBtn").onclick = () => {
+      const next = this.pose.fitMode === "contain" ? "cover" : "contain";
+      this.pose.setFitMode(next);
+      const btn = document.getElementById("trFitBtn");
+      btn.classList.toggle("active", next === "contain");
+      this._setCaption(next === "contain" ? "Camera: Wide Uncropped Fit" : "Camera: Edge-to-Edge Fill");
+    };
 
     document.getElementById("trMuteBtn").onclick = () => {
       const next = !this.voice.muted;
@@ -520,6 +541,7 @@ class AITrainerController {
     this.phase = "CALIBRATING";
     this.calibHoldSec = 0;
     this._setCamHudVisible(false);
+    document.getElementById("trCaptionWrap")?.classList.add("hidden");
     document.getElementById("trCalibOverlay").classList.remove("hidden");
     document.getElementById("trCountdownBadge").classList.add("hidden");
     document.getElementById("trFinishSetBtn").textContent = "Skip Check →";
@@ -529,6 +551,7 @@ class AITrainerController {
 
   _finishCalibration() {
     document.getElementById("trCalibOverlay").classList.add("hidden");
+    document.getElementById("trCaptionWrap")?.classList.remove("hidden");
     this.voice.playTone("fixed");
     this.voice.speak("Body detected! You look great in frame. Okay, now let's get started!", { priority: "urgent", interrupt: true });
     this._enterCountdown(true);
@@ -539,6 +562,7 @@ class AITrainerController {
     this.countdownSec = afterCalib ? 4.2 : 3.2;
     this.lastCountdownInt = 5;
     this._setCamHudVisible(true);
+    document.getElementById("trCaptionWrap")?.classList.remove("hidden");
     document.getElementById("trCountdownBadge").classList.remove("hidden");
     document.getElementById("trFinishSetBtn").textContent = "Start Now";
 

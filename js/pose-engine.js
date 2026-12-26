@@ -192,6 +192,7 @@ export class PoseEngine {
     this.canvas = canvasEl;
     this.ctx = canvasEl.getContext("2d");
     this.mode = "camera"; // "camera" | "demo"
+    this.fitMode = "cover"; // "cover" | "contain"
     this.stream = null;
     this.landmarker = null;
     this._visionMod = null;
@@ -206,6 +207,13 @@ export class PoseEngine {
     this.demoRaiseHand = false;
     this.demoStartAt = performance.now();
     this.raiseHoldSec = 0;
+  }
+
+  setFitMode(mode) {
+    this.fitMode = mode === "contain" ? "contain" : "cover";
+    if (this.video) {
+      this.video.classList.toggle("fit-contain", this.fitMode === "contain");
+    }
   }
 
   async _createLandmarker(delegate) {
@@ -231,12 +239,13 @@ export class PoseEngine {
       throw new Error("Camera API unavailable in this browser. Try Demo Mode or open via HTTPS Safari.");
     }
 
+    const isPortrait = typeof window !== "undefined" && window.innerHeight > window.innerWidth;
+    const videoConstraints = isPortrait
+      ? { facingMode: "user", width: { ideal: 720 }, height: { ideal: 1280 } }
+      : { facingMode: "user", width: { ideal: 640 }, height: { ideal: 480 } };
+
     this.stream = await navigator.mediaDevices.getUserMedia({
-      video: {
-        facingMode: "user",
-        width: { ideal: 640 },
-        height: { ideal: 480 }
-      },
+      video: videoConstraints,
       audio: false
     });
 
@@ -402,14 +411,16 @@ export class PoseEngine {
     return { progress: Math.min(1, this.raiseHoldSec / 1.15), triggered: false, handPt: null };
   }
 
-  // Map normalized landmark [0..1] to canvas pixel accounting for mirror + object-fit: cover
+  // Map normalized landmark [0..1] to canvas pixel accounting for mirror + object-fit (cover or contain)
   _project(pt, W, H) {
     if (this.mode === "demo") {
       return [pt.x * W, pt.y * H];
     }
     const vw = this.video.videoWidth || W;
     const vh = this.video.videoHeight || H;
-    const scale = Math.max(W / vw, H / vh);
+    const scale = this.fitMode === "contain"
+      ? Math.min(W / vw, H / vh)
+      : Math.max(W / vw, H / vh);
     const drawW = vw * scale;
     const drawH = vh * scale;
     const offsetX = (W - drawW) * 0.5;

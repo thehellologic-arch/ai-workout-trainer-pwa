@@ -1,4 +1,4 @@
-const CACHE = 'formcoach-ai-v2';
+const CACHE = 'formcoach-ai-v3';
 const ASSETS = [
   './',
   './index.html',
