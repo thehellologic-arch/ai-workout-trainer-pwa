@@ -6,7 +6,7 @@ import { BASE_WEEK_PLAN, DAY_ORDER, EQUIPMENT_PROFILE, EXERCISE_LIBRARY, QUICK_D
 import { getExerciseProfile } from "./exercise-rules.js";
 import "./trainer-controller.js";
 
-const STORAGE_KEY = "formcoach_ai_pwa_v1";
+const STORAGE_KEY = "formcoach_ai_pwa_v2";
 const deepClone = (obj) => JSON.parse(JSON.stringify(obj));
 
 function getTodayId() {

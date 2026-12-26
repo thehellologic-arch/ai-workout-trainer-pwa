@@ -82,15 +82,20 @@ function synthesizeDemoLandmarks(family, tSec, forceFault, raiseHand) {
     const isPlank = family === "plank" || family === "side_plank";
     const d = isPlank ? 0.25 : w;
     const sag = forceFault ? 0.14 : 0;
+    const shY = lerp(0.49, 0.66, d);
+    const ankY = 0.83;
+    // Linear interpolation along shoulder (x=0.31) -> ankle (x=0.84) for true 176-deg plank line
+    const hipLineY = lerp(shY, ankY, (0.54 - 0.31) / (0.84 - 0.31));
+    const knLineY = lerp(shY, ankY, (0.70 - 0.31) / (0.84 - 0.31));
     pts = {
       head: [0.22, lerp(0.42, 0.60, d)],
-      lSh: [0.31, lerp(0.49, 0.66, d)], rSh: [0.33, lerp(0.50, 0.67, d)],
-      lEl: [lerp(0.31, 0.39, d), lerp(0.66, 0.63, d)],
-      rEl: [lerp(0.33, 0.41, d), lerp(0.66, 0.64, d)],
+      lSh: [0.31, shY], rSh: [0.33, shY + 0.01],
+      lEl: [lerp(0.31, 0.41, d), lerp(0.66, 0.62, d)],
+      rEl: [lerp(0.33, 0.43, d), lerp(0.66, 0.63, d)],
       lWr: [0.31, 0.83], rWr: [0.33, 0.83],
-      lHip: [0.54, lerp(0.57, 0.68, d) + sag], rHip: [0.56, lerp(0.58, 0.69, d) + sag],
-      lKn: [0.70, lerp(0.69, 0.75, d) + sag * 0.45], rKn: [0.72, lerp(0.70, 0.76, d) + sag * 0.45],
-      lAn: [0.84, 0.83], rAn: [0.85, 0.83]
+      lHip: [0.54, hipLineY + sag], rHip: [0.56, hipLineY + 0.01 + sag],
+      lKn: [0.70, knLineY + sag * 0.45], rKn: [0.72, knLineY + 0.01 + sag * 0.45],
+      lAn: [0.84, ankY], rAn: [0.85, ankY]
     };
   } else if (family === "shoulder_press" || family === "triceps") {
     const asym = forceFault ? 0.12 : 0;
@@ -189,8 +194,13 @@ export class PoseEngine {
     this.mode = "camera"; // "camera" | "demo"
     this.stream = null;
     this.landmarker = null;
+    this._visionMod = null;
+    this._fileset = null;
+    this._delegate = "GPU";
+    this._consecutiveErrors = 0;
+    this._rebuildingCpu = false;
     this.smoothed = null;
-    this.lastVideoTime = -1;
+    this.lastTimestampMs = 0;
     this.lastInferAt = 0;
     this.demoFaultUntil = 0;
     this.demoRaiseHand = false;
@@ -198,10 +208,23 @@ export class PoseEngine {
     this.raiseHoldSec = 0;
   }
 
+  async _createLandmarker(delegate) {
+    this._delegate = delegate;
+    this.landmarker = await this._visionMod.PoseLandmarker.createFromOptions(this._fileset, {
+      baseOptions: { modelAssetPath: POSE_MODEL_URL, delegate },
+      runningMode: "VIDEO",
+      numPoses: 1,
+      minPoseDetectionConfidence: 0.45,
+      minPosePresenceConfidence: 0.45,
+      minTrackingConfidence: 0.45
+    });
+  }
+
   async initCamera(onProgress = () => {}) {
     this.stop();
     this.mode = "camera";
     this.smoothed = null;
+    this._consecutiveErrors = 0;
 
     onProgress("Requesting front camera access...");
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
@@ -218,29 +241,20 @@ export class PoseEngine {
     });
 
     this.video.srcObject = this.stream;
+    this.video.setAttribute("playsinline", "true");
+    this.video.muted = true;
     this.video.classList.remove("hidden");
     await this.video.play();
 
     if (!this.landmarker) {
       onProgress("Loading on-device AI Vision model...");
-      const vision = await import(MEDIAPIPE_BUNDLE);
-      const fileset = await vision.FilesetResolver.forVisionTasks(MEDIAPIPE_WASM);
+      this._visionMod = await import(MEDIAPIPE_BUNDLE);
+      this._fileset = await this._visionMod.FilesetResolver.forVisionTasks(MEDIAPIPE_WASM);
       try {
-        this.landmarker = await vision.PoseLandmarker.createFromOptions(fileset, {
-          baseOptions: { modelAssetPath: POSE_MODEL_URL, delegate: "GPU" },
-          runningMode: "VIDEO",
-          numPoses: 1,
-          minPoseDetectionConfidence: 0.5,
-          minPosePresenceConfidence: 0.5,
-          minTrackingConfidence: 0.5
-        });
+        await this._createLandmarker("GPU");
       } catch (gpuErr) {
-        // Fallback to CPU delegate if WebGL GPU unavailable
-        this.landmarker = await vision.PoseLandmarker.createFromOptions(fileset, {
-          baseOptions: { modelAssetPath: POSE_MODEL_URL, delegate: "CPU" },
-          runningMode: "VIDEO",
-          numPoses: 1
-        });
+        onProgress("Switching to compatible CPU Vision mode...");
+        await this._createLandmarker("CPU");
       }
     }
     onProgress("AI Vision ready!");
@@ -276,6 +290,17 @@ export class PoseEngine {
     this.raiseHoldSec = 0;
   }
 
+  getAspectRatio() {
+    if (this.mode === "camera" && this.video && this.video.videoWidth && this.video.videoHeight) {
+      return this.video.videoWidth / this.video.videoHeight;
+    }
+    const rect = this.canvas ? this.canvas.getBoundingClientRect() : null;
+    if (rect && rect.width > 0 && rect.height > 0) {
+      return rect.width / rect.height;
+    }
+    return 0.75;
+  }
+
   // Smooth landmarks using EMA
   _smooth(raw) {
     if (!raw || raw.length < 29) return null;
@@ -283,7 +308,7 @@ export class PoseEngine {
       this.smoothed = raw.map(p => ({ ...p }));
       return this.smoothed;
     }
-    const alpha = 0.45;
+    const alpha = 0.48;
     for (let i = 0; i < raw.length; i++) {
       this.smoothed[i].x = lerp(this.smoothed[i].x, raw[i].x, alpha);
       this.smoothed[i].y = lerp(this.smoothed[i].y, raw[i].y, alpha);
@@ -300,37 +325,56 @@ export class PoseEngine {
       return synthesizeDemoLandmarks(family, tSec, forceFault, this.demoRaiseHand);
     }
 
-    if (!this.landmarker || !this.video || this.video.readyState < 2) return this.smoothed;
-    // Cap inference around ~22 FPS to keep iPhone cool
+    if (!this.landmarker || this._rebuildingCpu || !this.video || this.video.readyState < 2 || !this.video.videoWidth) {
+      return this.smoothed;
+    }
+    // Cap inference around ~22 FPS to keep iPhone cool and responsive
     if (now - this.lastInferAt < 44) return this.smoothed;
-    if (this.video.currentTime === this.lastVideoTime) return this.smoothed;
 
     this.lastInferAt = now;
-    this.lastVideoTime = this.video.currentTime;
+    const tsMs = Math.max(this.lastTimestampMs + 1, Math.round(now));
+    this.lastTimestampMs = tsMs;
+
     try {
-      const res = this.landmarker.detectForVideo(this.video, now);
+      const res = this.landmarker.detectForVideo(this.video, tsMs);
+      this._consecutiveErrors = 0;
       if (res && res.landmarks && res.landmarks[0]) {
         return this._smooth(res.landmarks[0]);
       }
-    } catch (e) {}
-    return null;
+      return null;
+    } catch (e) {
+      this._consecutiveErrors += 1;
+      // Self-heal if iOS Safari WebGL GPU delegate throws at runtime
+      if (this._consecutiveErrors >= 3 && this._delegate === "GPU" && !this._rebuildingCpu) {
+        this._rebuildingCpu = true;
+        this._createLandmarker("CPU")
+          .catch(() => {})
+          .finally(() => {
+            this._rebuildingCpu = false;
+            this._consecutiveErrors = 0;
+          });
+      }
+      return this.smoothed;
+    }
   }
 
   checkCalibration(lm, framing) {
     if (!lm) {
       return { headOk: false, torsoOk: false, legsOk: false, allGood: false, hint: "Step in front of the front camera so I can detect your body." };
     }
-    const headOk = isVisible(lm, [LM.NOSE], 0.45);
-    const torsoOk = isVisible(lm, [LM.L_SH, LM.R_SH, LM.L_HIP, LM.R_HIP], 0.45);
-    const legsOk = isVisible(lm, [LM.L_KNEE, LM.R_KNEE, LM.L_ANK, LM.R_ANK], 0.35);
+    const headOk = isVisible(lm, [LM.NOSE], 0.4);
+    const torsoOk = isVisible(lm, [LM.L_SH, LM.R_SH, LM.L_HIP, LM.R_HIP], 0.4);
+    const kneesOk = isVisible(lm, [LM.L_KNEE, LM.R_KNEE], 0.3);
+    const anklesOk = isVisible(lm, [LM.L_ANK, LM.R_ANK], 0.28);
+    const legsOk = kneesOk || anklesOk;
 
     const needLegs = framing !== "upper_front";
     const allGood = headOk && torsoOk && (!needLegs || legsOk);
 
-    let hint = "Hold steady — full body locked in!";
+    let hint = "Hold steady — body locked in!";
     if (!headOk) hint = "Center your head inside the camera view.";
     else if (!torsoOk) hint = "Step back slightly so your shoulders and hips are visible.";
-    else if (needLegs && !legsOk) hint = "Step back a bit further so I can see your knees and feet.";
+    else if (needLegs && !legsOk) hint = "Step back a bit further so I can see your legs.";
 
     return { headOk, torsoOk, legsOk: needLegs ? legsOk : true, allGood, hint };
   }

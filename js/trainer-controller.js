@@ -554,14 +554,16 @@ class AITrainerController {
     if (!afterCalib) {
       const intro = isBoost
         ? `Bonus overload set! Push heavy with clean form. Get ready!`
-        : (this.setIdx === 0 ? this.profile.introCue : `Set ${this.setIdx + 1} of ${ex.name}. Get in position!`);
+        : (this.setIdx === 0
+          ? this.profile.introCue
+          : `Resuming Set ${this.setIdx + 1} of ${ex.name}! Let's count ${this.targetReps} clean repetitions!`);
       this.voice.speak(intro, { interrupt: true });
     } else {
       setTimeout(() => {
         if (this.isOpen && this.phase === "COUNTDOWN") {
           this.voice.speak(`First up: ${this.profile.introCue}`, { interrupt: false });
         }
-      }, 1600);
+      }, 1500);
     }
 
     this._setPostureBar("neutral", `Target: ${this.profile.targetCues[0] || "Controlled form"}`);
@@ -579,6 +581,8 @@ class AITrainerController {
 
     this.ruleState = createRuleState();
     this.repsDone = 0;
+    this.badRepsInSet = 0;
+    this.setElapsedSec = 0;
     this.targetReps = Number(curSet.reps || ex.defaultReps || 12);
     this.holdTotal = Number(curSet.durationSec || window.DailyGuideBridge.getExerciseTimerSec(this.dayId, ex) || 30);
     this.holdRemaining = this.holdTotal;
@@ -591,8 +595,11 @@ class AITrainerController {
     this._updateTopBar();
     this._updateLiveMetricsUI();
     this.voice.playTone("go");
-    this.voice.speak("Here we go!", { interrupt: true });
-    this._setPostureBar("good", `Great — ${this.profile.targetCues[0] || "keep steady form"}`);
+    const goCue = this.profile.mode === "hold"
+      ? `Go! Hold steady for ${this.holdTotal} seconds.`
+      : `Go! Let's count ${this.targetReps} clean reps!`;
+    this.voice.speak(goCue, { interrupt: true });
+    this._setPostureBar("good", `Counting clean reps — ${this.profile.targetCues[0] || "keep steady form"}`);
   }
 
   _registerRep() {
@@ -603,14 +610,22 @@ class AITrainerController {
     const isHoldAndReps = this.profile.mode === "hold_and_reps";
     this.voice.speakRep(this.repsDone, isHoldAndReps ? null : this.targetReps);
 
-    // In Demo Mode, automatically demonstrate a posture fault & AI correction once on Rep 2 of Set 1!
-    if (this.inputMode === "demo" && !this.demoAutoFaultDone && this.repsDone === 2) {
+    // Clear active fault state if user just landed a clean rep after correcting posture
+    if (this.activeFault) {
+      this.activeFault = null;
+      this.announcedFaultId = null;
+      this.avatar.setFault(null);
+      this._setPostureBar("good", `✓ Correct posture! Rep ${this.repsDone} counted — keep going!`);
+    }
+
+    // In Demo Mode, automatically demonstrate a bad-posture rep on Rep 3 of Set 1 so user sees rejection & recovery!
+    if (this.inputMode === "demo" && !this.demoAutoFaultDone && this.repsDone === 3) {
       this.demoAutoFaultDone = true;
       setTimeout(() => {
         if (this.isOpen && this.phase === "ACTIVE") {
-          this.pose.injectDemoFault(3800);
+          this.pose.injectDemoFault(3600);
         }
-      }, 350);
+      }, 250);
     }
 
     if (!isHoldAndReps && this.repsDone >= this.targetReps) {
@@ -618,18 +633,30 @@ class AITrainerController {
     }
   }
 
+  _registerRejectedRep(fault) {
+    this.badRepsInSet = (this.badRepsInSet || 0) + 1;
+    this.activeFault = fault;
+    this.announcedFaultId = fault.id;
+    this.faultClearSec = 0;
+    this.avatar.setFault(fault);
+    this.voice.playTone("fault");
+    this._setPostureBar(fault.severity || "warn", `✗ Not Counted — ${fault.fixCue}`);
+    this.voice.speak(`${fault.voice} Correct your posture!`, { priority: "fault", interrupt: true });
+  }
+
   _completeCurrentSet() {
     const ex = this._currentEx();
     const log = window.DailyGuideBridge.ensureExerciseLog(this.dayId, ex);
     const curSet = log.sets[this.setIdx];
+    const completedReps = this.repsDone;
     const avgForm = this.setFormSamples.length
       ? Math.round(this.setFormSamples.reduce((a, b) => a + b, 0) / this.setFormSamples.length)
       : 92;
 
     if (curSet) {
       curSet.done = true;
-      if (this.profile.mode !== "hold" && this.repsDone > 0) {
-        curSet.reps = this.repsDone;
+      if (this.profile.mode !== "hold" && completedReps > 0) {
+        curSet.reps = completedReps;
       }
       curSet.formScore = avgForm;
     }
@@ -649,8 +676,9 @@ class AITrainerController {
     // Check if more planned sets remain
     if (this.setIdx < log.sets.length - 1) {
       this.setIdx += 1;
-      const restSec = Math.max(10, Math.min(ex.restSec || 35, this.inputMode === "demo" ? 12 : (ex.restSec || 45)));
-      this._enterRest(restSec, avgForm);
+      const baseRest = Number(ex.restSec) > 0 ? Number(ex.restSec) : 20;
+      const restSec = this.inputMode === "demo" ? Math.min(10, baseRest) : baseRest;
+      this._enterRest(restSec, avgForm, false, completedReps);
       return;
     }
 
@@ -666,12 +694,15 @@ class AITrainerController {
       this._enterBoostOffer(offer);
     } else {
       this.sessionStats.exercisesDone += 1;
-      this.voice.speak(`Awesome job finishing ${ex.name} with ${exAvgForm} percent form!`, { interrupt: true });
-      this._enterRest(this.inputMode === "demo" ? 6 : 12, exAvgForm, true);
+      const repSummary = this.profile.mode === "hold"
+        ? `Hold complete`
+        : `You have completed ${completedReps || this.targetReps} repetitions`;
+      this.voice.speak(`Awesome! ${repSummary} of ${ex.name} with ${exAvgForm} percent form!`, { priority: "urgent", interrupt: true });
+      this._enterRest(this.inputMode === "demo" ? 6 : 10, exAvgForm, true, completedReps);
     }
   }
 
-  _enterRest(seconds, lastFormScore, isNextExercise = false) {
+  _enterRest(seconds, lastFormScore, isNextExercise = false, completedReps = 0) {
     this.phase = "REST";
     this.restRemaining = seconds;
     this._isTransitioningExercise = isNextExercise;
@@ -683,7 +714,10 @@ class AITrainerController {
       : `Up Next: Set ${this.setIdx + 1} of ${this._currentEx().name}`;
 
     if (!isNextExercise) {
-      this.voice.speak(`Set complete! ${lastFormScore} percent form. Rest for ${seconds} seconds.`, { interrupt: true });
+      const donePhrase = this.profile.mode === "hold"
+        ? `Hold complete`
+        : `Okay, you have completed ${completedReps || this.targetReps} repetitions`;
+      this.voice.speak(`${donePhrase}! Rest for ${seconds} seconds, then we'll resume again.`, { priority: "urgent", interrupt: true });
     }
 
     const banner = document.getElementById("trStageBanner");
@@ -691,16 +725,16 @@ class AITrainerController {
       <span class="trainer-chip" style="border-color:rgba(56,189,248,0.45);color:#7dd3fc;">RECOVERY REST</span>
       <div id="trRestNum" style="font-size:3.2rem;font-weight:900;font-variant-numeric:tabular-nums;line-height:1;">${fmtTime(seconds)}</div>
       <div style="font-size:0.86rem;font-weight:700;color:#f8fafc;">${nextTitle}</div>
-      <div style="font-size:0.74rem;color:#94a3b8;">Last set form score: <strong style="color:#4ade80;">${lastFormScore}%</strong> · Raise hand overhead or tap to skip rest</div>
+      <div style="font-size:0.74rem;color:#94a3b8;">${completedReps > 0 ? `Completed ${completedReps} clean reps · ` : ""}Form: <strong style="color:#4ade80;">${lastFormScore}%</strong> · Raise hand or tap to resume early</div>
       <div style="display:flex;gap:8px;width:100%;max-width:290px;margin-top:4px;">
-        <button id="trRestPlusBtn" type="button" class="trainer-cta-btn trainer-cta-secondary" style="padding:10px;">+15s</button>
-        <button id="trRestGoBtn" type="button" class="trainer-cta-btn trainer-cta-primary" style="padding:10px;">Go Now →</button>
+        <button id="trRestPlusBtn" type="button" class="trainer-cta-btn trainer-cta-secondary" style="padding:10px;">+10s</button>
+        <button id="trRestGoBtn" type="button" class="trainer-cta-btn trainer-cta-primary" style="padding:10px;">Resume Now →</button>
       </div>
     `;
     banner.classList.remove("hidden");
 
     document.getElementById("trRestPlusBtn").onclick = () => {
-      this.restRemaining += 15;
+      this.restRemaining += 10;
     };
     document.getElementById("trRestGoBtn").onclick = () => {
       this._startNextSetOrExercise();
@@ -969,16 +1003,24 @@ class AITrainerController {
       }
     }
 
-    // 3. ACTIVE SET PHASE (Live Posture Coaching + Rep Counting)
+    // 3. ACTIVE SET PHASE (Live Posture Coaching + Posture-Gated Rep Counting)
     else if (this.phase === "ACTIVE") {
+      this.setElapsedSec = (this.setElapsedSec || 0) + dt;
       if (lm) {
-        const res = this.profile.evaluate(lm, this.ruleState, dt, now);
+        const aspect = this.pose.getAspectRatio();
+        const res = this.profile.evaluate(lm, this.ruleState, dt, now, aspect);
         jointStatus = res.jointStatus || {};
         this.setFormSamples.push(res.formScore);
 
-        // Handle rep count
+        // Handle rejected bad-posture rep (DO NOT count; skip initial 0.7s grace window when starting set)
+        if (res.rejectedRep && this.setElapsedSec > 0.7) {
+          this._registerRejectedRep(res.rejectedRep);
+        }
+
+        // Handle clean valid rep count
         if (res.repIncrement > 0) {
           this._registerRep();
+          if (this.phase !== "ACTIVE") return;
         }
 
         // Handle timed holds / warm-up timers
@@ -999,7 +1041,7 @@ class AITrainerController {
         if (res.fault) {
           this.faultPersistSec += dt;
           this.faultClearSec = 0;
-          if (this.faultPersistSec >= 0.45) {
+          if (this.faultPersistSec >= 0.35) {
             this.activeFault = res.fault;
             this.avatar.setFault(res.fault);
             this._setPostureBar(res.fault.severity, `Fix Posture: ${res.fault.fixCue}`);
@@ -1013,18 +1055,20 @@ class AITrainerController {
           this.faultPersistSec = 0;
           if (this.activeFault) {
             this.faultClearSec += dt;
-            if (this.faultClearSec >= 0.75) {
+            if (this.faultClearSec >= 0.65) {
               this.activeFault = null;
               this.announcedFaultId = null;
               this.avatar.setFault(null);
               this.voice.playTone("fixed");
-              this.voice.speak("Much better! Great posture — keep it right there!", { priority: "normal" });
-              this._setPostureBar("good", `Posture locked in! ${this.profile.targetCues[0] || ""}`);
+              this.voice.speak("Now this is correct posture, keep going!", { priority: "normal", interrupt: true });
+              this._setPostureBar("good", `✓ Correct posture! Keep going!`);
             }
           }
         }
 
         this._updateLiveMetricsUI(res.formScore, res.readout);
+      } else {
+        document.getElementById("trReadoutChip").textContent = "Step Into View";
       }
     }
 
