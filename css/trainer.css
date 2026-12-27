@@ -305,6 +305,72 @@
   z-index: 4;
 }
 
+/* Hands-Free Timer + Auto-Pace Counter Studio (No-Camera Mode) */
+.trainer-timer-studio {
+  position: absolute;
+  inset: 0;
+  z-index: 6;
+  background: radial-gradient(circle at 50% 42%, #111c36 0%, #070c18 72%, #050810 100%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 58px 18px 98px;
+  text-align: center;
+  gap: 10px;
+}
+
+.trainer-timer-studio.hidden {
+  display: none !important;
+}
+
+.trainer-pace-ring-wrap {
+  position: relative;
+  width: 158px;
+  height: 158px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.trainer-pace-center {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+}
+
+.trainer-pyramid-pills {
+  display: flex;
+  gap: 8px;
+  margin-top: 4px;
+}
+
+.trainer-pyr-pill {
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  border: 1px solid rgba(148, 163, 184, 0.25);
+  background: rgba(15, 23, 42, 0.75);
+  color: #94a3b8;
+}
+
+.trainer-pyr-pill.active {
+  background: rgba(37, 99, 235, 0.28);
+  border-color: #3b82f6;
+  color: #ffffff;
+}
+
+.trainer-pyr-pill.done {
+  background: rgba(34, 197, 94, 0.2);
+  border-color: rgba(34, 197, 94, 0.55);
+  color: #86efac;
+}
+
 /* Compact Floating Corner Stats on Camera Feed (High readability, minimal obstruction) */
 .trainer-cam-hud-top {
   position: absolute;

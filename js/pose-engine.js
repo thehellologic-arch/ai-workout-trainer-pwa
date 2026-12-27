@@ -41,13 +41,76 @@ function make33Landmarks(pts) {
 }
 
 function synthesizeDemoLandmarks(family, tSec, forceFault, raiseHand) {
-  // Wave 0..1..0 for realistic rep cadence (~1.9s per rep for JJ, ~2.6s for strength)
-  const speed = family === "jumping_jacks" || family === "skipping" || family === "mountain_climber" ? 3.2 : 2.3;
+  // Wave 0..1..0 for realistic rep cadence
+  const fast = ["jumping_jacks", "skipping", "mountain_climber", "claps_under_legs", "same_side_knee", "knee_down_press"].includes(family);
+  const speed = fast ? 3.2 : 2.3;
   const w = (1 - Math.cos(tSec * speed)) * 0.5;
+  const altLeft = Math.floor((tSec * speed) / (Math.PI * 2)) % 2 === 0;
 
   let pts;
 
-  if (family === "jumping_jacks") {
+  if (family === "claps_under_legs") {
+    const lift = forceFault ? w * 0.35 : w;
+    pts = {
+      head: [0.5, 0.17],
+      lSh: [0.41, 0.27], rSh: [0.59, 0.27],
+      lEl: [lerp(0.32, altLeft ? 0.36 : 0.44, w), lerp(0.35, 0.46, w)],
+      rEl: [lerp(0.68, altLeft ? 0.56 : 0.64, w), lerp(0.35, 0.46, w)],
+      lWr: [lerp(0.28, altLeft ? 0.43 : 0.53, w), lerp(0.45, 0.57, w)],
+      rWr: [lerp(0.72, altLeft ? 0.47 : 0.57, w), lerp(0.45, 0.57, w)],
+      lHip: [0.45, 0.52], rHip: [0.55, 0.52],
+      lKn: [0.44, altLeft ? lerp(0.71, 0.49, lift) : 0.71],
+      rKn: [0.56, !altLeft ? lerp(0.71, 0.49, lift) : 0.71],
+      lAn: [0.45, altLeft ? lerp(0.89, 0.68, lift) : 0.89],
+      rAn: [0.55, !altLeft ? lerp(0.89, 0.68, lift) : 0.89]
+    };
+  } else if (family === "same_side_knee") {
+    const lift = forceFault ? w * 0.35 : w;
+    pts = {
+      head: [altLeft ? lerp(0.5, 0.45, lift) : lerp(0.5, 0.55, lift), 0.18],
+      lSh: [0.41, altLeft ? lerp(0.28, 0.33, lift) : 0.28],
+      rSh: [0.59, !altLeft ? lerp(0.28, 0.33, lift) : 0.28],
+      lEl: [0.30, altLeft ? lerp(0.25, 0.43, lift) : 0.25],
+      rEl: [0.70, !altLeft ? lerp(0.25, 0.43, lift) : 0.25],
+      lWr: [0.40, 0.19], rWr: [0.60, 0.19],
+      lHip: [0.45, 0.52], rHip: [0.55, 0.52],
+      lKn: [altLeft ? lerp(0.45, 0.31, lift) : 0.45, altLeft ? lerp(0.71, 0.49, lift) : 0.71],
+      rKn: [!altLeft ? lerp(0.55, 0.69, lift) : 0.55, !altLeft ? lerp(0.71, 0.49, lift) : 0.71],
+      lAn: [altLeft ? lerp(0.45, 0.36, lift) : 0.45, altLeft ? lerp(0.89, 0.67, lift) : 0.89],
+      rAn: [!altLeft ? lerp(0.55, 0.64, lift) : 0.55, !altLeft ? lerp(0.89, 0.67, lift) : 0.89]
+    };
+  } else if (family === "knee_down_press") {
+    const lift = forceFault ? w * 0.35 : w;
+    pts = {
+      head: [0.5, 0.18],
+      lSh: [0.41, 0.28], rSh: [0.59, 0.28],
+      lEl: [lerp(0.37, 0.35, w), lerp(0.16, 0.45, w)],
+      rEl: [lerp(0.63, 0.65, w), lerp(0.16, 0.45, w)],
+      lWr: [lerp(0.41, 0.44, w), lerp(0.06, 0.56, w)],
+      rWr: [lerp(0.59, 0.56, w), lerp(0.06, 0.56, w)],
+      lHip: [0.45, 0.52], rHip: [0.55, 0.52],
+      lKn: [0.44, altLeft ? lerp(0.71, 0.49, lift) : 0.71],
+      rKn: [0.56, !altLeft ? lerp(0.71, 0.49, lift) : 0.71],
+      lAn: [0.45, altLeft ? lerp(0.89, 0.68, lift) : 0.89],
+      rAn: [0.55, !altLeft ? lerp(0.89, 0.68, lift) : 0.89]
+    };
+  } else if (family === "squat_twist") {
+    const cycle = (tSec * 0.75) % 2;
+    const isSq = cycle < 1;
+    const wSq = isSq ? (1 - Math.cos(cycle * Math.PI * 2)) * 0.5 : 0;
+    const wTw = !isSq ? (1 - Math.cos((cycle - 1) * Math.PI * 2)) * 0.5 : 0;
+    const depth = forceFault ? wSq * 0.48 : wSq;
+    pts = {
+      head: [0.5, lerp(0.17, 0.36, depth)],
+      lSh: [0.41, lerp(0.27, 0.45, depth)], rSh: [0.59, lerp(0.27, 0.45, depth)],
+      lEl: [0.33, lerp(0.26, 0.46, depth)], rEl: [lerp(0.67, 0.46, wTw), lerp(0.26, 0.45, Math.max(depth, wTw))],
+      lWr: [0.40, lerp(0.19, 0.40, depth)], rWr: [0.60, lerp(0.19, 0.40, depth)],
+      lHip: [0.44, lerp(0.51, 0.67, depth)], rHip: [0.56, lerp(0.51, 0.67, depth)],
+      lKn: [lerp(0.43, 0.35, depth), isSq ? lerp(0.70, 0.69, depth) : lerp(0.70, 0.49, wTw)],
+      rKn: [lerp(0.57, 0.65, depth), 0.70],
+      lAn: [0.42, isSq ? 0.89 : lerp(0.89, 0.68, wTw)], rAn: [0.58, 0.89]
+    };
+  } else if (family === "jumping_jacks") {
     // When forceFault is active, arms stay low (shoulder height) while feet jump wide -> triggers "arms too low" correction!
     const armFactor = forceFault ? w * 0.42 : w;
     pts = {

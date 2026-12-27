@@ -552,8 +552,8 @@ html, body {
   border-top: 1px solid var(--border);
   padding: 6px 10px max(8px, calc(env(safe-area-inset-bottom) - 10px));
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 6px;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 8px;
 }
 
 .nav-btn {

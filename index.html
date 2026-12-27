@@ -3,8 +3,8 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <title>FormCoach AI — Camera Workout Trainer</title>
-  <meta name="description" content="Hands-free tripod AI Workout Trainer PWA with on-device MediaPipe pose detection, split-screen avatar posture coaching, automatic rep counting, voice instructions, and adaptive heavy boost sets." />
+  <title>FormCoach AI — Daily Belly-Fat Workout</title>
+  <meta name="description" content="Simplified AI Camera Workout Trainer focused 100% on daily belly-fat reduction: Part 1 Core Cardio + Part 2 Dumbbell Strength, 20-15-12 pyramid sets, 45s autopilot rest, live camera & timer modes." />
   <meta name="theme-color" content="#070b14" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="mobile-web-app-capable" content="yes" />
@@ -19,12 +19,12 @@
 <body>
   <div class="app-viewport">
     <div class="phone-shell">
-      <!-- Fixed Top Header -->
+      <!-- Slim Top Header -->
       <header class="app-header">
         <div class="header-top">
           <div class="brand-row">
             <div class="brand-mark" aria-hidden="true">
-              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#ffffff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="#ffffff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
                 <circle cx="12" cy="6" r="2.2"/>
                 <path d="M5 10.5c3.5 1.4 10.5 1.4 14 0"/>
                 <path d="M12 11.5v4.5"/>
@@ -33,33 +33,27 @@
             </div>
             <div style="min-width:0;">
               <h1 class="brand-title">FormCoach AI</h1>
-              <p id="headerSub" class="brand-sub">Camera Workout Trainer</p>
+              <p id="headerSub" class="brand-sub">Daily Belly-Fat Routine · Mon–Sun</p>
             </div>
           </div>
-          <button id="openGuideBtn" type="button" class="header-pill-btn">Tripod Guide</button>
+          <button id="openGuideBtn" type="button" class="header-pill-btn">Guide</button>
         </div>
 
-        <!-- 7-Day Split Selector -->
-        <div id="dayStrip" class="day-strip no-scrollbar" aria-label="Select workout day"></div>
+        <!-- Mon–Sun Daily Consistency Strip -->
+        <div id="dayStrip" class="day-strip no-scrollbar" aria-label="Weekly daily streak"></div>
       </header>
 
       <!-- Main Scrollable Region -->
       <main id="mainContent" class="app-main"></main>
 
-      <!-- Bottom Tab Bar -->
+      <!-- Simplified 2-Tab Bottom Bar -->
       <nav aria-label="Primary navigation" class="app-nav">
         <button type="button" data-tab="train" class="nav-btn active">
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
             <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/>
             <circle cx="12" cy="13" r="4"/>
           </svg>
-          <span>Train</span>
-        </button>
-        <button type="button" data-tab="library" class="nav-btn">
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M6 5v14M18 5v14M3 8v8M21 8v8M6 12h12"/>
-          </svg>
-          <span>Library</span>
+          <span>Daily Workout</span>
         </button>
         <button type="button" data-tab="progress" class="nav-btn">
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -67,7 +61,7 @@
             <line x1="12" y1="20" x2="12" y2="4"/>
             <line x1="18" y1="20" x2="18" y2="10"/>
           </svg>
-          <span>Progress</span>
+          <span>Streak & Log</span>
         </button>
       </nav>
     </div>
@@ -81,8 +75,8 @@
   <!-- Toast -->
   <div id="toast" class="toast hidden" role="status"></div>
 
-  <!-- Persistent Split-Screen AI Camera Trainer Overlay -->
-  <div id="aiTrainerOverlay" class="hidden" role="dialog" aria-modal="true" aria-label="AI Camera Workout Trainer"></div>
+  <!-- Persistent Full-Screen Split-Screen AI Camera Trainer Overlay -->
+  <div id="aiTrainerOverlay" class="hidden" role="dialog" aria-modal="true" aria-label="AI Belly-Fat Workout Trainer"></div>
 
   <script type="module" src="./js/app.js"></script>
   <script>

@@ -835,6 +835,342 @@ function evalStretchOrActivity(lm, st, dt) {
 }
 
 // =========================================================
+// BELLY-FAT CORE CARDIO EVALUATORS (4 SCREENSHOT MOVES)
+// =========================================================
+
+// Move 1: Claps Under the Legs
+function evalClapsUnderLegs(lm, st, dt, now, aspect) {
+  const shMid = avgPoint(lm[LM.L_SH], lm[LM.R_SH]);
+  const hipMid = avgPoint(lm[LM.L_HIP], lm[LM.R_HIP]);
+  const torsoLen = Math.max(0.10, dist2D(shMid, hipMid, aspect));
+  const shWidth = Math.max(0.06, dist2D(lm[LM.L_SH], lm[LM.R_SH], aspect));
+
+  // Knee lift relative to hip (0 = knee at hip height, negative = knee below hip, positive = above hip)
+  const lKneeLift = (hipMid.y - lm[LM.L_KNEE].y) / torsoLen;
+  const rKneeLift = (hipMid.y - lm[LM.R_KNEE].y) / torsoLen;
+  const maxKneeLift = Math.max(lKneeLift, rKneeLift);
+  const wrDist = dist2D(lm[LM.L_WR], lm[LM.R_WR], aspect) / shWidth;
+
+  let repIncrement = 0;
+  let rejectedRep = null;
+  let fault = null;
+  const jointStatus = {};
+  const progress = Math.max(0, Math.min(1, (maxKneeLift + 0.65) / 0.72));
+
+  const lowKneeFault = {
+    id: "clap_low_knee",
+    severity: "warn",
+    voice: "Wrong posture! Lift your knee higher above waist and clap underneath.",
+    fixCue: "Lift knee to waist height & clap under thigh",
+    guideType: "knee_high",
+    joints: [LM.L_KNEE, LM.R_KNEE, LM.L_WR, LM.R_WR]
+  };
+
+  if (st.stage === "start" && (maxKneeLift > -0.42 || wrDist < 0.72)) {
+    st.stage = "attempt";
+    st.attemptPeak = maxKneeLift;
+    st.minWrDist = wrDist;
+    st.repFault = null;
+  }
+
+  if (st.stage === "attempt" || st.stage === "peak") {
+    if (maxKneeLift > st.attemptPeak) st.attemptPeak = maxKneeLift;
+    if (wrDist < (st.minWrDist ?? 9)) st.minWrDist = wrDist;
+
+    // Valid peak: knee lifted near hip height (>= -0.18) AND hands brought together (< 1.15 shoulder widths)
+    if (maxKneeLift >= -0.18 && wrDist <= 1.15) {
+      st.stage = "peak";
+    } else if (st.stage === "attempt" && wrDist < 0.65 && maxKneeLift < -0.28) {
+      // Hands clapping low without lifting knee high enough
+      fault = lowKneeFault;
+    }
+
+    // Rep ends when knee lowers back down
+    if (maxKneeLift < -0.45) {
+      if (st.stage === "peak" && now - st.lastRepAt > 360) {
+        repIncrement = 1;
+        st.lastRepAt = now;
+      } else if ((st.attemptPeak > -0.34 || (st.minWrDist ?? 9) < 0.72) && now - st.lastRejectAt > 1200) {
+        rejectedRep = lowKneeFault;
+        fault = lowKneeFault;
+        st.lastRejectAt = now;
+      }
+      st.stage = "start";
+      st.attemptPeak = -999;
+      st.minWrDist = 9;
+      st.repFault = null;
+    }
+  }
+
+  if (fault) fault.joints.forEach(j => { jointStatus[j] = fault.severity; });
+
+  return {
+    repIncrement,
+    rejectedRep,
+    activeHoldDelta: dt,
+    phase: st.stage === "peak" ? "CLAP" : st.stage === "attempt" ? "LIFT" : "STAND",
+    progress,
+    formScore: fault ? 66 : 96,
+    fault,
+    jointStatus,
+    readout: `Knee ${Math.round(progress * 100)}%`
+  };
+}
+
+// Move 2: Same-Side Knee Raises (Standing Oblique Crunch)
+function evalSameSideKnee(lm, st, dt, now, aspect) {
+  const shMid = avgPoint(lm[LM.L_SH], lm[LM.R_SH]);
+  const hipMid = avgPoint(lm[LM.L_HIP], lm[LM.R_HIP]);
+  const torsoLen = Math.max(0.10, dist2D(shMid, hipMid, aspect));
+
+  const lGap = dist2D(lm[LM.L_EL], lm[LM.L_KNEE], aspect) / torsoLen;
+  const rGap = dist2D(lm[LM.R_EL], lm[LM.R_KNEE], aspect) / torsoLen;
+  const minGap = Math.min(lGap, rGap);
+
+  const lKneeLift = (hipMid.y - lm[LM.L_KNEE].y) / torsoLen;
+  const rKneeLift = (hipMid.y - lm[LM.R_KNEE].y) / torsoLen;
+  const maxKneeLift = Math.max(lKneeLift, rKneeLift);
+
+  let repIncrement = 0;
+  let rejectedRep = null;
+  let fault = null;
+  const jointStatus = {};
+  const progress = Math.max(0, Math.min(1, (1.65 - minGap) / 0.85));
+
+  const shallowCrunchFault = {
+    id: "ssk_shallow",
+    severity: "warn",
+    voice: "Wrong posture! Bring your knee higher and crunch your elbow to your knee.",
+    fixCue: "Crunch same-side elbow & knee together",
+    guideType: "knee_high",
+    joints: [LM.L_EL, LM.R_EL, LM.L_KNEE, LM.R_KNEE]
+  };
+
+  if (st.stage === "start" && (minGap < 1.52 || maxKneeLift > -0.50)) {
+    st.stage = "attempt";
+    st.attemptMin = minGap;
+    st.attemptPeak = maxKneeLift;
+  }
+
+  if (st.stage === "attempt" || st.stage === "peak") {
+    if (minGap < st.attemptMin) st.attemptMin = minGap;
+    if (maxKneeLift > st.attemptPeak) st.attemptPeak = maxKneeLift;
+
+    if (minGap <= 1.05 && maxKneeLift >= -0.22) {
+      st.stage = "peak";
+    } else if (st.stage === "attempt" && minGap < 1.46 && maxKneeLift < -0.32) {
+      fault = shallowCrunchFault;
+    }
+
+    if (minGap >= 1.54 && maxKneeLift < -0.52) {
+      if (st.stage === "peak" && now - st.lastRepAt > 360) {
+        repIncrement = 1;
+        st.lastRepAt = now;
+      } else if (st.attemptMin < 1.46 && now - st.lastRejectAt > 1200) {
+        rejectedRep = shallowCrunchFault;
+        fault = shallowCrunchFault;
+        st.lastRejectAt = now;
+      }
+      st.stage = "start";
+      st.attemptMin = 999;
+      st.attemptPeak = -999;
+    }
+  }
+
+  if (fault) fault.joints.forEach(j => { jointStatus[j] = fault.severity; });
+
+  return {
+    repIncrement,
+    rejectedRep,
+    activeHoldDelta: dt,
+    phase: st.stage === "peak" ? "CRUNCH" : st.stage === "attempt" ? "LIFT" : "OPEN",
+    progress,
+    formScore: fault ? 66 : 96,
+    fault,
+    jointStatus,
+    readout: `Crunch ${Math.round(progress * 100)}%`
+  };
+}
+
+// Move 3: Knee Lifts with Downward Press
+function evalKneeDownPress(lm, st, dt, now, aspect) {
+  const shMid = avgPoint(lm[LM.L_SH], lm[LM.R_SH]);
+  const hipMid = avgPoint(lm[LM.L_HIP], lm[LM.R_HIP]);
+  const torsoLen = Math.max(0.10, dist2D(shMid, hipMid, aspect));
+
+  const avgArmUp = ((shMid.y - lm[LM.L_WR].y) + (shMid.y - lm[LM.R_WR].y)) * 0.5 / torsoLen;
+  const maxKneeLift = Math.max(
+    (hipMid.y - lm[LM.L_KNEE].y) / torsoLen,
+    (hipMid.y - lm[LM.R_KNEE].y) / torsoLen
+  );
+
+  let repIncrement = 0;
+  let rejectedRep = null;
+  let fault = null;
+  const jointStatus = {};
+  const progress = Math.max(0, Math.min(1, (maxKneeLift + 0.65) / 0.72));
+
+  const pressFault = {
+    id: "kdp_range",
+    severity: "warn",
+    voice: "Wrong posture! Reach arms overhead, then press hands down as your knee drives up.",
+    fixCue: "Arms overhead → press down to raised knee",
+    guideType: "arms_overhead",
+    joints: [LM.L_WR, LM.R_WR, LM.L_KNEE, LM.R_KNEE]
+  };
+
+  // Start state expects arms raised/extended, then pressing down while knee drives up
+  if (st.stage === "start") {
+    if (avgArmUp > 0.08) st.armsWereHigh = true;
+    if (maxKneeLift > -0.38 && avgArmUp < 0.05) {
+      st.stage = "attempt";
+      st.attemptPeak = maxKneeLift;
+      st.minArmDown = avgArmUp;
+    }
+  }
+
+  if (st.stage === "attempt" || st.stage === "peak") {
+    if (maxKneeLift > st.attemptPeak) st.attemptPeak = maxKneeLift;
+    if (avgArmUp < (st.minArmDown ?? 9)) st.minArmDown = avgArmUp;
+
+    if (maxKneeLift >= -0.18 && avgArmUp <= -0.22) {
+      st.stage = "peak";
+    } else if (st.stage === "attempt" && avgArmUp < -0.25 && maxKneeLift < -0.30) {
+      fault = pressFault;
+    }
+
+    if (maxKneeLift < -0.44 && avgArmUp > -0.05) {
+      if (st.stage === "peak" && now - st.lastRepAt > 360) {
+        repIncrement = 1;
+        st.lastRepAt = now;
+      } else if ((st.attemptPeak > -0.32 || (st.minArmDown ?? 9) < -0.25) && now - st.lastRejectAt > 1200) {
+        rejectedRep = pressFault;
+        fault = pressFault;
+        st.lastRejectAt = now;
+      }
+      st.stage = "start";
+      st.attemptPeak = -999;
+      st.minArmDown = 9;
+    }
+  }
+
+  if (fault) fault.joints.forEach(j => { jointStatus[j] = fault.severity; });
+
+  return {
+    repIncrement,
+    rejectedRep,
+    activeHoldDelta: dt,
+    phase: st.stage === "peak" ? "PRESS" : st.stage === "attempt" ? "DRIVE" : "REACH",
+    progress,
+    formScore: fault ? 66 : 96,
+    fault,
+    jointStatus,
+    readout: `Press ${Math.round(progress * 100)}%`
+  };
+}
+
+// Move 4: Squat with Torso Twist
+function evalSquatTwist(lm, st, dt, now, aspect) {
+  const lKnee = angle2D(lm[LM.L_HIP], lm[LM.L_KNEE], lm[LM.L_ANK], aspect);
+  const rKnee = angle2D(lm[LM.R_HIP], lm[LM.R_KNEE], lm[LM.R_ANK], aspect);
+  const kneeAng = (lKnee + rKnee) * 0.5;
+  const shMid = avgPoint(lm[LM.L_SH], lm[LM.R_SH]);
+  const hipMid = avgPoint(lm[LM.L_HIP], lm[LM.R_HIP]);
+  const torsoLen = Math.max(0.10, dist2D(shMid, hipMid, aspect));
+
+  const maxKneeLift = Math.max(
+    (hipMid.y - lm[LM.L_KNEE].y) / torsoLen,
+    (hipMid.y - lm[LM.R_KNEE].y) / torsoLen
+  );
+  // Cross-body elbow-to-opposite-knee distance for twist detection
+  const crossGap = Math.min(
+    dist2D(lm[LM.L_EL], lm[LM.R_KNEE], aspect),
+    dist2D(lm[LM.R_EL], lm[LM.L_KNEE], aspect)
+  ) / torsoLen;
+
+  let repIncrement = 0;
+  let rejectedRep = null;
+  let fault = null;
+  const jointStatus = {};
+  const progress = Math.max(0, Math.min(1, (170 - kneeAng) / 78));
+
+  const shallowSqFault = {
+    id: "sqtw_shallow",
+    severity: "warn",
+    voice: "Wrong posture! Drop deeper into your squat, then stand and twist!",
+    fixCue: "Full squat depth → stand & twist torso",
+    guideType: "squat_depth",
+    joints: [LM.L_HIP, LM.R_HIP, LM.L_KNEE, LM.R_KNEE]
+  };
+
+  if (st.stage === "start" && kneeAng < 142) {
+    st.stage = "attempt";
+    st.attemptMin = kneeAng;
+  }
+
+  if (st.stage === "attempt") {
+    if (kneeAng < st.attemptMin) st.attemptMin = kneeAng;
+    if (kneeAng <= 116) {
+      st.stage = "squatted";
+    } else if (kneeAng >= 154) {
+      if (st.attemptMin < 134 && now - st.lastRejectAt > 1400) {
+        rejectedRep = shallowSqFault;
+        fault = shallowSqFault;
+        st.lastRejectAt = now;
+      }
+      st.stage = "start";
+      st.attemptMin = 999;
+    }
+  } else if (st.stage === "squatted") {
+    // Wait for standing back up + knee twist (or full upright stand + twist)
+    if (kneeAng >= 148 && (maxKneeLift > -0.28 || crossGap < 1.25)) {
+      if (now - st.lastRepAt > 650) {
+        repIncrement = 1;
+        st.lastRepAt = now;
+      }
+      st.stage = "start";
+      st.attemptMin = 999;
+    } else if (kneeAng >= 158) {
+      // Allow completing twist smoothly or prompt twist
+      st.stage = "wait_twist";
+      st.waitTwistSec = 0;
+    }
+  } else if (st.stage === "wait_twist") {
+    st.waitTwistSec = (st.waitTwistSec || 0) + dt;
+    if (maxKneeLift > -0.28 || crossGap < 1.25) {
+      if (now - st.lastRepAt > 650) {
+        repIncrement = 1;
+        st.lastRepAt = now;
+      }
+      st.stage = "start";
+      st.attemptMin = 999;
+    } else if (kneeAng < 135 || st.waitTwistSec > 2.0) {
+      // User went straight to next squat without twisting — still count clean squat if >1.4s or remind twist
+      if (now - st.lastRepAt > 650) {
+        repIncrement = 1;
+        st.lastRepAt = now;
+      }
+      st.stage = "start";
+      st.attemptMin = 999;
+    }
+  }
+
+  if (fault) fault.joints.forEach(j => { jointStatus[j] = fault.severity; });
+
+  return {
+    repIncrement,
+    rejectedRep,
+    activeHoldDelta: dt,
+    phase: st.stage === "squatted" || st.stage === "wait_twist" ? "TWIST" : st.stage === "attempt" ? "SQUAT" : "STAND",
+    progress,
+    formScore: fault ? 70 : 96,
+    fault,
+    jointStatus,
+    readout: `Knee ${Math.round(kneeAng)}°`
+  };
+}
+
+// =========================================================
 // EXERCISE PROFILE REGISTRY
 // =========================================================
 
@@ -842,6 +1178,58 @@ export function getExerciseProfile(ex) {
   const id = ex?.id || "";
   const name = (ex?.name || "").toLowerCase();
   const isTimed = ex?.kind === "sets_timer" || ex?.kind === "video_timer";
+
+  if (id === "ex_clap_under" || name.includes("clap")) {
+    return {
+      family: "claps_under_legs",
+      avatarKey: "claps_under_legs",
+      mode: "reps",
+      framing: "full_front",
+      framingInstruction: "Stand facing the camera so I can see your knees lifting and hands clapping underneath.",
+      introCue: "Claps Under the Legs! Stand tall, drive your knee high and clap both hands underneath your thigh!",
+      targetCues: ["Lift knee to waist height", "Clap hands under thigh", "Keep chest upright"],
+      evaluate: evalClapsUnderLegs
+    };
+  }
+
+  if (id === "ex_same_side_knee" || name.includes("same-side") || name.includes("same side")) {
+    return {
+      family: "same_side_knee",
+      avatarKey: "same_side_knee",
+      mode: "reps",
+      framing: "full_front",
+      framingInstruction: "Stand facing the camera with full torso and knees visible.",
+      introCue: "Same-Side Knee Raises! Hands by your ears — crunch your elbow to your raised knee on the same side!",
+      targetCues: ["Hands behind ears", "Drive knee out & up", "Squeeze side obliques"],
+      evaluate: evalSameSideKnee
+    };
+  }
+
+  if (id === "ex_knee_press" || name.includes("downward press") || name.includes("knee lift")) {
+    return {
+      family: "knee_down_press",
+      avatarKey: "knee_down_press",
+      mode: "reps",
+      framing: "full_front",
+      framingInstruction: "Stand facing the camera with space to reach arms overhead and lift knees high.",
+      introCue: "Knee Lifts with Downward Press! Reach arms overhead, then press both hands down as your knee drives up!",
+      targetCues: ["Start hands overhead", "Press down strongly", "Crunch abs on each knee lift"],
+      evaluate: evalKneeDownPress
+    };
+  }
+
+  if (id === "ex_squat_twist" || (name.includes("squat") && name.includes("twist"))) {
+    return {
+      family: "squat_twist",
+      avatarKey: "squat_twist",
+      mode: "reps",
+      framing: "full_front",
+      framingInstruction: "Stand facing the camera with feet shoulder-width apart.",
+      introCue: "Squat with Torso Twist! Drop deep into a squat, stand tall and twist your opposite elbow to your raised knee!",
+      targetCues: ["Full squat depth", "Stand & lift knee high", "Twist opposite elbow across"],
+      evaluate: evalSquatTwist
+    };
+  }
 
   if (id === "ex_jj" || name.includes("jumping jack")) {
     return {

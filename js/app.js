@@ -1,12 +1,22 @@
 // =========================================================
-// FormCoach AI — Standalone App Controller & State Store
+// FormCoach AI — Simplified Daily Belly-Fat Workout App
+// Same 2-Part Routine Every Day (Mon–Sun):
+//   Part 1: Core Cardio (6 moves)
+//   Part 2: Dumbbell Strength (5 moves)
+//   Sets: 3 pyramid sets (20 → 15 → 12), 45s auto-rest & 45s gap
 // =========================================================
 
-import { BASE_WEEK_PLAN, DAY_ORDER, EQUIPMENT_PROFILE, EXERCISE_LIBRARY, QUICK_DRILLS } from "./workout-data.js";
+import {
+  buildDailyPlanForAllDays,
+  DAY_ORDER,
+  EQUIPMENT_PROFILE,
+  REST_BETWEEN_SETS_SEC,
+  REST_BETWEEN_EXERCISES_SEC
+} from "./workout-data.js";
 import { getExerciseProfile } from "./exercise-rules.js";
 import "./trainer-controller.js";
 
-const STORAGE_KEY = "formcoach_ai_pwa_v2";
+const STORAGE_KEY = "formcoach_bellyfat_v3";
 const deepClone = (obj) => JSON.parse(JSON.stringify(obj));
 
 function getTodayId() {
@@ -23,23 +33,22 @@ function escapeHtml(str) {
 
 function framingLabel(framing) {
   const map = {
-    full_front: "Front View",
-    upper_front: "Front · Upper",
-    side_standing: "Side View",
-    side_mat: "Mat · Side",
-    activity: "Camera Active"
+    full_front: "Front",
+    upper_front: "Front",
+    side_standing: "Side",
+    side_mat: "Side · Mat"
   };
-  return map[framing] || "Front View";
+  return map[framing] || "Front";
 }
 
 function defaultState() {
   return {
     selectedDay: getTodayId(),
-    activeTab: "train", // train | library | progress
-    libFilter: "all",
-    plan: deepClone(BASE_WEEK_PLAN),
-    logs: {}, // dayId -> { exId -> { status, aiFormScore, sets: [{ done, reps, kg, isBoost, formScore }] } }
-    sessions: [] // [{ title, mode, setsDone, totalReps, boostSetsDone, avgForm, ts }]
+    activeTab: "train", // train | progress
+    enableBoost: false,
+    plan: buildDailyPlanForAllDays(),
+    logs: {}, // dayId -> { exId -> { status, aiFormScore, sets: [{ done, reps, kg }] } }
+    sessions: [] // [{ dayId, title, mode, setsDone, exercisesDone, totalReps, boostSetsDone, avgForm, durationMin, ts }]
   };
 }
 
@@ -51,11 +60,12 @@ function loadState() {
     const st = {
       ...defaultState(),
       ...parsed,
-      plan: parsed.plan || deepClone(BASE_WEEK_PLAN),
+      plan: parsed.plan || buildDailyPlanForAllDays(),
       logs: parsed.logs || {},
       sessions: Array.isArray(parsed.sessions) ? parsed.sessions : []
     };
     st.selectedDay = getTodayId();
+    if (st.activeTab !== "train" && st.activeTab !== "progress") st.activeTab = "train";
     return st;
   } catch (e) {
     return defaultState();
@@ -77,7 +87,7 @@ function ensureExerciseLog(dayId, ex) {
       const prog = ex.progressiveTargets && ex.progressiveTargets[i];
       return {
         done: false,
-        reps: prog ? prog.reps : (ex.defaultReps || 12),
+        reps: prog ? prog.reps : [20, 15, 12][i] || (ex.defaultReps || 15),
         kg: prog ? prog.kg : (ex.defaultKg || 0),
         durationSec: ex.durationSec || 30
       };
@@ -114,12 +124,13 @@ function getDayStats(dayId) {
 }
 
 // =========================================================
-// RENDER HEADER & CHROME
+// RENDER HEADER & MON–SUN STREAK STRIP
 // =========================================================
 function renderChrome() {
   const dp = state.plan[state.selectedDay];
   const todayId = getTodayId();
-  document.getElementById("headerSub").textContent = `${dp.name}${state.selectedDay === todayId ? " (Today)" : ""} · ${dp.focus}`;
+  const st = getDayStats(state.selectedDay);
+  document.getElementById("headerSub").textContent = `${dp.name}${state.selectedDay === todayId ? " (Today)" : ""} · Belly-Fat Routine (${st.done}/${st.total})`;
 
   const strip = document.getElementById("dayStrip");
   strip.classList.toggle("hidden", state.activeTab !== "train");
@@ -127,13 +138,13 @@ function renderChrome() {
   if (state.activeTab === "train") {
     strip.innerHTML = DAY_ORDER.map(dayId => {
       const p = state.plan[dayId];
-      const st = getDayStats(dayId);
+      const ds = getDayStats(dayId);
       const isAct = dayId === state.selectedDay;
       const isToday = dayId === todayId;
-      const dotCls = st.pct === 100 ? "done" : (st.done > 0 ? "partial" : "");
+      const dotCls = ds.pct === 100 ? "done" : (ds.done > 0 ? "partial" : "");
       return `
         <button type="button" data-day="${dayId}" class="day-pill ${isAct ? "active" : ""} ${isToday ? "today" : ""}">
-          <span>${p.short}${isToday && !isAct ? "•" : ""}</span>
+          <span>${p.short}${ds.pct === 100 ? "✓" : isToday && !isAct ? "•" : ""}</span>
           <span class="day-dot ${dotCls}"></span>
         </button>
       `;
@@ -154,168 +165,130 @@ function renderChrome() {
 }
 
 // =========================================================
-// TAB 1: TRAIN (CAMERA-FIRST WORKOUT STUDIO)
+// TAB 1: DAILY BELLY-FAT WORKOUT (BLIND AUTOPILOT)
 // =========================================================
+function renderExerciseRow(ex, idx, dayLogs) {
+  const log = dayLogs[ex.id];
+  const isDone = log?.status === "done";
+  const profile = getExerciseProfile(ex);
+  const weightTag = ex.kind === "sets_weighted" && ex.defaultKg ? ` · ${ex.defaultKg}kg` : "";
+  const repSeq = log?.sets?.length
+    ? log.sets.slice(0, 3).map(s => s.reps).join("→")
+    : (ex.targetReps || "20→15→12");
+
+  return `
+    <div class="ex-row">
+      <div class="ex-idx ${isDone ? "done" : ""}">${isDone ? "✓" : idx + 1}</div>
+      <div class="ex-body" data-edit-ex="${idx}">
+        <div class="ex-name">${escapeHtml(ex.name)}</div>
+        <div class="ex-meta tabular-nums">
+          <span>3 sets (${repSeq})${weightTag}</span>
+          <span>·</span>
+          <span class="framing-tag">${framingLabel(profile.framing)}</span>
+          ${typeof log?.aiFormScore === "number" ? `<span style="color:#4ade80;font-weight:700;">${log.aiFormScore}%</span>` : ""}
+        </div>
+      </div>
+      <button type="button" data-train-ex="${ex.id}" class="ex-launch-btn">Start</button>
+    </div>
+  `;
+}
+
 function renderTrain() {
   const dp = state.plan[state.selectedDay];
   const stats = getDayStats(state.selectedDay);
   const dayLogs = state.logs[state.selectedDay] || {};
 
-  const exRows = dp.exercises.map((ex, idx) => {
-    const log = dayLogs[ex.id];
-    const isDone = log?.status === "done";
-    const profile = getExerciseProfile(ex);
-    const hasBoost = log?.sets?.some(s => s.isBoost && s.done);
-    const targetTxt = ex.kind === "sets_weighted"
-      ? `${ex.sets}×${ex.targetReps || ex.defaultReps} @ ${ex.defaultKg}kg`
-      : ex.kind === "sets_reps"
-      ? `${ex.sets}×${ex.targetReps || ex.defaultReps}`
-      : `${ex.sets}×${ex.durationSec || 30}s`;
+  const cardioRows = [];
+  const strengthRows = [];
+  dp.exercises.forEach((ex, idx) => {
+    const html = renderExerciseRow(ex, idx, dayLogs);
+    if (ex.section === "strength") strengthRows.push(html);
+    else cardioRows.push(html);
+  });
 
-    return `
-      <div class="ex-row">
-        <div class="ex-idx ${isDone ? "done" : ""}">${isDone ? "✓" : idx + 1}</div>
-        <div class="ex-body" data-edit-ex="${idx}">
-          <div class="ex-name">${escapeHtml(ex.name)}</div>
-          <div class="ex-meta tabular-nums">
-            <span>${targetTxt}</span>
-            <span>·</span>
-            <span class="framing-tag">${framingLabel(profile.framing)}</span>
-            ${typeof log?.aiFormScore === "number" ? `<span style="color:#4ade80;font-weight:700;">${log.aiFormScore}% form</span>` : ""}
-            ${hasBoost ? `<span style="color:#fbbf24;font-weight:700;">🔥 Boost</span>` : ""}
-          </div>
-        </div>
-        <button type="button" data-train-ex="${ex.id}" class="ex-launch-btn">📷 Start</button>
-      </div>
-    `;
-  }).join("");
-
-  const drillsHtml = QUICK_DRILLS.map(dr => `
-    <button type="button" data-drill="${dr.id}" class="drill-card">
-      <div>
-        <div class="drill-badge">${escapeHtml(dr.badge)} · ${escapeHtml(dr.durationLabel)}</div>
-        <div class="drill-name">${escapeHtml(dr.title)}</div>
-        <div class="drill-sub">${escapeHtml(dr.subtitle)}</div>
-      </div>
-      <div style="font-size:0.72rem;font-weight:700;color:#93c5fd;">Launch Split-Screen →</div>
-    </button>
-  `).join("");
+  const resumeText = stats.done > 0 && stats.done < stats.total
+    ? `Resume from Ex ${stats.done + 1}`
+    : "Full-Screen Autopilot";
 
   return `
     <section class="hero-card">
-      <div class="hero-eyebrow">${dp.name} Split · On-Device Vision</div>
-      <h2 class="hero-title">${escapeHtml(dp.focus)}</h2>
-      <p class="hero-desc">Put your phone on a tripod and open the front camera. FormCoach AI detects your full body, guides your warm-up, corrects posture live on the split screen, counts reps, and pushes bonus heavy sets.</p>
+      <div class="hero-eyebrow">Daily Belly-Fat Reduction · Same Mon–Sun</div>
+      <h2 class="hero-title">Core Cardio + Dumbbell Strength</h2>
+      <p class="hero-desc">Tap once for full-screen blind autopilot. Pyramid <strong>20 → 15 → 12</strong> sets with automatic <strong>${REST_BETWEEN_SETS_SEC}s</strong> set rest and <strong>${REST_BETWEEN_EXERCISES_SEC}s</strong> transition gap to the next move.</p>
       <div class="hero-stats">
-        <span class="meta-tag tabular-nums">${dp.exercises.length} exercises</span>
-        <span class="meta-tag ${stats.done > 0 ? "good" : ""} tabular-nums">${stats.done}/${stats.total} completed</span>
-        <span class="meta-tag warm">Hands-Free Voice + Gestures</span>
+        <span class="meta-tag warm">6 Core Cardio</span>
+        <span class="meta-tag good">5 Dumbbell Strength</span>
+        <span class="meta-tag tabular-nums">${stats.done}/${stats.total} done</span>
       </div>
       <div class="hero-actions">
         <button id="launchLiveCameraBtn" type="button" class="btn btn-primary">
-          📷 Start Live Front-Camera Session
+          📷 Live AI Camera · ${resumeText}
         </button>
-        <button id="launchDemoModeBtn" type="button" class="btn btn-secondary">
-          ⚡ Preview Interactive Demo Mode
+        <button id="launchTimerModeBtn" type="button" class="btn btn-secondary" style="border-color:rgba(34,197,94,0.4);color:#bbf7d0;">
+          ⏱️ Timer + Auto-Count Mode (No Camera)
         </button>
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:2px;">
+          <button id="launchDemoModeBtn" type="button" class="btn btn-secondary btn-sm" style="flex:1;">
+            ⚡ Preview Demo
+          </button>
+          <button id="toggleBoostOptBtn" type="button" class="btn btn-secondary btn-sm" style="flex:1;${state.enableBoost ? "border-color:rgba(34,197,94,0.6);color:#86efac;" : ""}">
+            🔥 4th Boost Set: ${state.enableBoost ? "ON" : "OFF"}
+          </button>
+        </div>
       </div>
     </section>
-
-    <div class="section-head">
-      <h3 class="section-title">Quick AI Camera Drills</h3>
-      <span style="font-size:0.72rem;color:var(--text-muted);">Tap to launch</span>
-    </div>
-    <div class="drills-row no-scrollbar">${drillsHtml}</div>
 
     <section class="card">
       <div class="section-head" style="margin-bottom:10px;">
-        <h3 class="section-title">${dp.name} Guided Queue</h3>
-        <button id="addExBtn" type="button" class="btn btn-secondary btn-sm">+ Add Move</button>
+        <div>
+          <h3 class="section-title" style="color:#fde68a;">Part 1 · Core Cardio (6 Moves)</h3>
+          <div style="font-size:0.7rem;color:var(--text-muted);margin-top:2px;">20 → 15 → 12 reps · 45s rest · Belly-fat burn</div>
+        </div>
+        <span class="meta-tag">Bodyweight</span>
       </div>
-      <div class="ex-list">${exRows}</div>
+      <div class="ex-list">${cardioRows.join("")}</div>
+    </section>
+
+    <section class="card">
+      <div class="section-head" style="margin-bottom:10px;">
+        <div>
+          <h3 class="section-title" style="color:#86efac;">Part 2 · Dumbbell Strength (5 Moves)</h3>
+          <div style="font-size:0.7rem;color:var(--text-muted);margin-top:2px;">20 → 15 → 12 reps · 45s rest · 7.5 kg DBs</div>
+        </div>
+        <span class="meta-tag good">7.5 kg DBs</span>
+      </div>
+      <div class="ex-list">${strengthRows.join("")}</div>
     </section>
   `;
 }
 
 // =========================================================
-// TAB 2: LIBRARY (ALL AI-TRACKED MOVES)
-// =========================================================
-function renderLibrary() {
-  const filters = [
-    { id: "all", label: "All Moves" },
-    { id: "front", label: "Front View" },
-    { id: "side", label: "Side View" },
-    { id: "mat", label: "Mat Floor" },
-    { id: "db", label: "Dumbbells" },
-    { id: "bw", label: "Bodyweight" }
-  ];
-
-  const items = EXERCISE_LIBRARY.filter(ex => {
-    const prof = getExerciseProfile(ex);
-    if (state.libFilter === "front") return prof.framing === "full_front" || prof.framing === "upper_front";
-    if (state.libFilter === "side") return prof.framing === "side_standing";
-    if (state.libFilter === "mat") return prof.framing === "side_mat";
-    if (state.libFilter === "db") return (ex.equipment || "").toLowerCase().includes("db");
-    if (state.libFilter === "bw") return (ex.equipment || "").toLowerCase().includes("bodyweight");
-    return true;
-  });
-
-  return `
-    <div class="section-head">
-      <div>
-        <h2 class="section-title" style="font-size:1.05rem;">AI-Tracked Movement Library</h2>
-        <p style="margin:3px 0 0;font-size:0.75rem;color:var(--text-muted);">Pick any exercise to train solo with live posture guides & rep counting.</p>
-      </div>
-    </div>
-
-    <div class="chip-row no-scrollbar">
-      ${filters.map(f => `
-        <button type="button" data-libfilter="${f.id}" class="filter-chip ${state.libFilter === f.id ? "active" : ""}">${f.label}</button>
-      `).join("")}
-    </div>
-
-    <div style="display:flex;flex-direction:column;gap:10px;">
-      ${items.map(ex => {
-        const prof = getExerciseProfile(ex);
-        return `
-          <article class="lib-card">
-            <div class="lib-card-top">
-              <div style="min-width:0;">
-                <div style="font-size:0.9rem;font-weight:700;">${escapeHtml(ex.name)}</div>
-                <div style="font-size:0.72rem;color:var(--text-muted);margin-top:2px;">${escapeHtml(ex.muscle)} · ${escapeHtml(ex.equipment)}</div>
-              </div>
-              <span class="framing-tag">${framingLabel(prof.framing)}</span>
-            </div>
-            <p style="margin:0;font-size:0.76rem;line-height:1.4;color:#cbd5e1;">${escapeHtml(ex.note)}</p>
-            <div style="display:flex;gap:6px;flex-wrap:wrap;">
-              ${prof.targetCues.map(c => `<span class="meta-tag" style="font-size:0.66rem;padding:3px 7px;">✓ ${escapeHtml(c)}</span>`).join("")}
-            </div>
-            <div style="display:flex;gap:8px;margin-top:2px;">
-              <button type="button" data-lib-train="${ex.id}" data-lib-mode="camera" class="btn btn-primary btn-sm" style="flex:1;">📷 Train with Camera</button>
-              <button type="button" data-lib-train="${ex.id}" data-lib-mode="demo" class="btn btn-secondary btn-sm">⚡ Demo</button>
-            </div>
-          </article>
-        `;
-      }).join("")}
-    </div>
-  `;
-}
-
-// =========================================================
-// TAB 3: PROGRESS & AI FORM ANALYTICS
+// TAB 2: STREAK & LOG
 // =========================================================
 function renderProgress() {
+  const daysCompletedThisWeek = DAY_ORDER.filter(d => getDayStats(d).pct === 100).length;
   const totalSessions = state.sessions.length;
   const totalReps = state.sessions.reduce((acc, s) => acc + (s.totalReps || 0), 0);
-  const totalBoosts = state.sessions.reduce((acc, s) => acc + (s.boostSetsDone || 0), 0);
   const avgForm = totalSessions
-    ? Math.round(state.sessions.reduce((acc, s) => acc + (s.avgForm || 90), 0) / totalSessions)
+    ? Math.round(state.sessions.reduce((acc, s) => acc + (s.avgForm || 95), 0) / totalSessions)
     : null;
+
+  const weekBadges = DAY_ORDER.map(d => {
+    const ds = getDayStats(d);
+    const label = state.plan[d].short;
+    return `
+      <div style="flex:1;padding:8px 4px;border-radius:11px;text-align:center;border:1px solid ${ds.pct === 100 ? "rgba(34,197,94,0.55)" : "var(--border)"};background:${ds.pct === 100 ? "rgba(34,197,94,0.16)" : "var(--surface-subtle)"};">
+        <div style="font-size:0.68rem;font-weight:700;color:${ds.pct === 100 ? "#86efac" : "var(--text-muted)"};">${label}</div>
+        <div style="font-size:0.8rem;font-weight:800;margin-top:3px;color:${ds.pct === 100 ? "#4ade80" : "var(--text-dim)"};">${ds.pct === 100 ? "✓" : `${ds.pct}%`}</div>
+      </div>
+    `;
+  }).join("");
 
   const historyHtml = state.sessions.length
     ? state.sessions.slice().reverse().slice(0, 12).map(s => {
         const dt = new Date(s.ts);
         const dateStr = dt.toLocaleDateString(undefined, { month: "short", day: "numeric" });
+        const modeTag = s.mode === "timer" ? "Timer" : s.mode === "demo" ? "Demo" : "AI Cam";
         return `
           <div class="ex-row">
             <div class="ex-idx done">${s.avgForm}%</div>
@@ -325,188 +298,167 @@ function renderProgress() {
                 <span>${dateStr}</span>
                 <span>·</span>
                 <span>${s.setsDone} sets · ${s.totalReps} reps</span>
-                ${s.boostSetsDone > 0 ? `<span style="color:#fbbf24;font-weight:700;">· 🔥${s.boostSetsDone} Boost</span>` : ""}
+                ${s.durationMin ? `<span>· ${s.durationMin}m</span>` : ""}
               </div>
             </div>
-            <span class="meta-tag">${s.mode === "demo" ? "Demo" : "Camera"}</span>
+            <span class="meta-tag">${modeTag}</span>
           </div>
         `;
       }).join("")
-    : `<p style="margin:6px 0 0;font-size:0.78rem;color:var(--text-muted);line-height:1.45;">No AI camera sessions logged yet. Start a live front-camera workout or run Interactive Demo Mode on the Train tab to see your posture scores and bonus overload sets here.</p>`;
+    : `<p style="margin:6px 0 0;font-size:0.78rem;color:var(--text-muted);line-height:1.45;">No daily sessions logged yet. Start today's Belly-Fat Autopilot workout to track your Mon–Sun streak here.</p>`;
 
   return `
     <div class="kpi-grid">
       <div class="kpi-box">
+        <div class="kpi-label">Mon–Sun Completed</div>
+        <div class="kpi-val tabular-nums" style="color:var(--success);">${daysCompletedThisWeek} / 7</div>
+      </div>
+      <div class="kpi-box">
         <div class="kpi-label">Avg AI Posture</div>
-        <div class="kpi-val tabular-nums" style="color:var(--success);">${avgForm !== null ? `${avgForm}%` : "--"}</div>
+        <div class="kpi-val tabular-nums" style="color:var(--sky);">${avgForm !== null ? `${avgForm}%` : "--"}</div>
       </div>
       <div class="kpi-box">
-        <div class="kpi-label">Boost Sets Won</div>
-        <div class="kpi-val tabular-nums" style="color:var(--warning);">🔥 ${totalBoosts}</div>
-      </div>
-      <div class="kpi-box">
-        <div class="kpi-label">AI-Counted Reps</div>
-        <div class="kpi-val tabular-nums" style="color:var(--sky);">${totalReps}</div>
+        <div class="kpi-label">Total Reps Done</div>
+        <div class="kpi-val tabular-nums">${totalReps}</div>
       </div>
       <div class="kpi-box">
         <div class="kpi-label">Sessions Logged</div>
-        <div class="kpi-val tabular-nums">${totalSessions}</div>
+        <div class="kpi-val tabular-nums" style="color:var(--warning);">${totalSessions}</div>
       </div>
     </div>
 
     <section class="card">
-      <h3 class="section-title" style="margin-bottom:8px;">Recent AI Trainer Sessions</h3>
+      <h3 class="section-title" style="margin-bottom:10px;">Weekly Zero-Miss Tracker (Mon–Sun)</h3>
+      <div style="display:flex;gap:5px;">${weekBadges}</div>
+    </section>
+
+    <section class="card">
+      <h3 class="section-title" style="margin-bottom:8px;">Completed Sessions</h3>
       <div class="ex-list">${historyHtml}</div>
     </section>
 
     <section class="card">
-      <h3 class="section-title" style="margin-bottom:8px;">Home Equipment Profile</h3>
+      <h3 class="section-title" style="margin-bottom:8px;">Equipment Used</h3>
       <div style="display:flex;gap:6px;flex-wrap:wrap;">
         ${EQUIPMENT_PROFILE.map(eq => `<span class="meta-tag">${escapeHtml(eq)}</span>`).join("")}
       </div>
     </section>
 
     <section class="card">
-      <h3 class="section-title" style="margin-bottom:6px;">On-Device Data & Backup</h3>
-      <p style="margin:0 0 12px;font-size:0.75rem;color:var(--text-muted);line-height:1.4;">All workout logs stay privately on your phone. Camera video is processed 100% on-device and never uploaded.</p>
+      <h3 class="section-title" style="margin-bottom:6px;">On-Device Backup</h3>
+      <p style="margin:0 0 12px;font-size:0.75rem;color:var(--text-muted);line-height:1.4;">100% private on your phone. Camera video never leaves your device.</p>
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
         <button id="exportJsonBtn" type="button" class="btn btn-secondary btn-sm">Export JSON</button>
-        <button id="resetDataBtn" type="button" class="btn btn-secondary btn-sm" style="color:#fca5a5;">Reset Data</button>
+        <button id="resetDataBtn" type="button" class="btn btn-secondary btn-sm" style="color:#fca5a5;">Reset Week</button>
       </div>
     </section>
   `;
 }
 
 // =========================================================
-// EXERCISE EDITOR MODAL & TRIPOD GUIDE MODAL
+// MODALS (GUIDE & QUICK PYRAMID EDITOR)
 // =========================================================
 function openTripodGuideModal() {
   openModal(`
     <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;">
-      <h3 style="margin:0;font-size:1rem;font-weight:800;">Tripod & Hands-Free Setup</h3>
+      <h3 style="margin:0;font-size:1rem;font-weight:800;">Daily Blind Autopilot Guide</h3>
       <button id="closeModalBtn" type="button" class="header-pill-btn">Close</button>
     </div>
-    <div style="display:flex;flex-direction:column;gap:10px;font-size:0.8rem;color:#cbd5e1;line-height:1.45;">
+    <div style="display:flex;flex-direction:column;gap:9px;font-size:0.8rem;color:#cbd5e1;line-height:1.45;">
       <div style="padding:10px 12px;border-radius:12px;background:var(--surface-subtle);border:1px solid var(--border);">
-        <strong style="color:#ffffff;">1. Place Phone 2–2.5m Away</strong><br/>
-        Prop your iPhone vertically in a tripod at waist-to-chest height using the front camera.
+        <strong style="color:#fde68a;">Part 1 · Core Cardio (6 Moves)</strong><br/>
+        Claps Under Legs → Same-Side Knee Raises → Knee Lifts w/ Downward Press → Squat w/ Torso Twist → Push-Ups → Pull-Ups.
       </div>
       <div style="padding:10px 12px;border-radius:12px;background:var(--surface-subtle);border:1px solid var(--border);">
-        <strong style="color:#ffffff;">2. Auto Body Calibration</strong><br/>
-        Step into view until Head, Torso, and Legs turn green — the AI announces <em>"Okay, now let's get started!"</em> automatically.
+        <strong style="color:#86efac;">Part 2 · Dumbbell Strength (5 Moves · 7.5 kg)</strong><br/>
+        DB Squats → DB Shoulder Press → DB Romanian Deadlift → DB Bent-Over Rows → DB Bicep Curls.
       </div>
       <div style="padding:10px 12px;border-radius:12px;background:var(--surface-subtle);border:1px solid var(--border);">
-        <strong style="color:#ffffff;">3. Split-Screen Coaching</strong><br/>
-        Upper half shows the ideal Avatar + glowing green posture-fix guides. Lower half mirrors you with live joint tracking & rep counts.
+        <strong style="color:#ffffff;">Pyramid 20 → 15 → 12 + 45s Auto-Flow</strong><br/>
+        Set 1 (20 reps) → 45s rest → Set 2 (15 reps) → 45s rest → Set 3 (12 reps) → 45s gap (with next Avatar preview) → auto-advances through all 11 moves hands-free!
       </div>
       <div style="padding:10px 12px;border-radius:12px;background:var(--surface-subtle);border:1px solid var(--border);">
-        <strong style="color:#ffffff;">4. Hands-Free Raise-Hand Control</strong><br/>
-        During Rest or a <strong>🔥 Bonus Overload Boost</strong> prompt, hold either hand overhead for 1.2s to accept or skip without walking to your phone.
+        <strong style="color:#7dd3fc;">Two Full-Screen Modes</strong><br/>
+        <strong>📷 Live AI Camera:</strong> Detects posture, counts only clean reps, runs live timer.<br/>
+        <strong>⏱️ Timer + Auto-Count:</strong> No camera needed — counts paced reps aloud with timer & 45s rests.
       </div>
     </div>
   `);
   document.getElementById("closeModalBtn").onclick = closeModal;
 }
 
-function openExerciseEditor(existingIdx) {
+function openPyramidEditor(exIdx) {
   const dp = state.plan[state.selectedDay];
-  const isEdit = existingIdx !== null && existingIdx !== undefined;
-  const ex = isEdit ? dp.exercises[existingIdx] : {
-    id: `ex_custom_${Date.now()}`,
-    name: "",
-    kind: "sets_reps",
-    sets: 3,
-    defaultReps: 12,
-    defaultKg: 7.5,
-    durationSec: 30,
-    restSec: 45,
-    equipment: "Bodyweight",
-    note: ""
-  };
+  const ex = dp.exercises[exIdx];
+  if (!ex) return;
+  const log = ensureExerciseLog(state.selectedDay, ex);
+  const s1 = log.sets[0]?.reps ?? 20;
+  const s2 = log.sets[1]?.reps ?? 15;
+  const s3 = log.sets[2]?.reps ?? 12;
 
   openModal(`
     <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;">
-      <h3 style="margin:0;font-size:1rem;font-weight:800;">${isEdit ? "Edit Exercise" : "Add Exercise"} (${dp.short})</h3>
-      <button id="closeModalBtn" type="button" class="header-pill-btn">Cancel</button>
+      <h3 style="margin:0;font-size:0.98rem;font-weight:800;">${escapeHtml(ex.name)}</h3>
+      <button id="closeModalBtn" type="button" class="header-pill-btn">Close</button>
     </div>
-    <div style="display:flex;flex-direction:column;gap:10px;">
+    <p style="margin:0 0 12px;font-size:0.76rem;color:var(--text-muted);line-height:1.4;">${escapeHtml(ex.note)}</p>
+    <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;">
       <div>
-        <label class="field-label">Exercise Name</label>
-        <input id="edName" class="field-input" type="text" value="${escapeHtml(ex.name)}" placeholder="e.g. Dumbbell Squats" />
-      </div>
-      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
-        <div>
-          <label class="field-label">Tracking Type</label>
-          <select id="edKind" class="field-input">
-            <option value="sets_reps" ${ex.kind === "sets_reps" ? "selected" : ""}>Sets + Reps</option>
-            <option value="sets_weighted" ${ex.kind === "sets_weighted" ? "selected" : ""}>Weighted (kg)</option>
-            <option value="sets_timer" ${ex.kind === "sets_timer" ? "selected" : ""}>Timed Hold</option>
-          </select>
-        </div>
-        <div>
-          <label class="field-label">Sets</label>
-          <input id="edSets" class="field-input tabular-nums" type="number" min="1" max="10" value="${ex.sets}" />
-        </div>
-      </div>
-      <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;">
-        <div>
-          <label class="field-label">Reps</label>
-          <input id="edReps" class="field-input tabular-nums" type="number" min="1" value="${ex.defaultReps || 12}" />
-        </div>
-        <div>
-          <label class="field-label">Weight (kg)</label>
-          <input id="edKg" class="field-input tabular-nums" type="number" min="0" step="0.5" value="${ex.defaultKg || 0}" />
-        </div>
-        <div>
-          <label class="field-label">Timer (s)</label>
-          <input id="edSec" class="field-input tabular-nums" type="number" min="10" step="5" value="${ex.durationSec || 30}" />
-        </div>
+        <label class="field-label">Set 1 Reps</label>
+        <input id="edS1" class="field-input tabular-nums" type="number" min="1" value="${s1}" />
       </div>
       <div>
-        <label class="field-label">Equipment</label>
-        <input id="edEquip" class="field-input" type="text" value="${escapeHtml(ex.equipment)}" placeholder="Bodyweight / 7.5 kg DBs" />
+        <label class="field-label">Set 2 Reps</label>
+        <input id="edS2" class="field-input tabular-nums" type="number" min="1" value="${s2}" />
       </div>
-      <div style="display:flex;gap:8px;margin-top:4px;">
-        <button id="saveExBtn" type="button" class="btn btn-primary" style="flex:1;">Save</button>
-        ${isEdit && dp.exercises.length > 1 ? `<button id="delExBtn" type="button" class="btn btn-secondary" style="color:#fca5a5;">Delete</button>` : ""}
+      <div>
+        <label class="field-label">Set 3 Reps</label>
+        <input id="edS3" class="field-input tabular-nums" type="number" min="1" value="${s3}" />
       </div>
     </div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px;">
+      <div>
+        <label class="field-label">Rest (sec)</label>
+        <input id="edRest" class="field-input tabular-nums" type="number" min="10" step="5" value="${ex.restSec || 45}" />
+      </div>
+      <div>
+        <label class="field-label">Weight (kg)</label>
+        <input id="edKg" class="field-input tabular-nums" type="number" min="0" step="0.5" value="${ex.defaultKg || 0}" />
+      </div>
+    </div>
+    <button id="saveExBtn" type="button" class="btn btn-primary" style="width:100%;margin-top:14px;">Save for All Days (Mon–Sun)</button>
   `);
 
   document.getElementById("closeModalBtn").onclick = closeModal;
   document.getElementById("saveExBtn").onclick = () => {
-    const name = document.getElementById("edName").value.trim();
-    if (!name) { showToast("Enter an exercise name"); return; }
-    const kind = document.getElementById("edKind").value;
-    const sets = Math.max(1, Math.min(10, Number(document.getElementById("edSets").value) || 3));
-    const defaultReps = Math.max(1, Number(document.getElementById("edReps").value) || 12);
-    const defaultKg = Math.max(0, Number(document.getElementById("edKg").value) || 0);
-    const durationSec = Math.max(10, Number(document.getElementById("edSec").value) || 30);
-    const equipment = document.getElementById("edEquip").value.trim() || "Bodyweight";
+    const r1 = Math.max(1, Number(document.getElementById("edS1").value) || 20);
+    const r2 = Math.max(1, Number(document.getElementById("edS2").value) || 15);
+    const r3 = Math.max(1, Number(document.getElementById("edS3").value) || 12);
+    const rest = Math.max(10, Number(document.getElementById("edRest").value) || 45);
+    const kg = Math.max(0, Number(document.getElementById("edKg").value) || 0);
 
-    const updated = {
-      ...ex,
-      name, kind, sets, defaultReps, targetReps: String(defaultReps), defaultKg, durationSec, equipment
-    };
-    if (isEdit) dp.exercises[existingIdx] = updated;
-    else dp.exercises.push(updated);
-    if (state.logs[state.selectedDay]) delete state.logs[state.selectedDay][updated.id];
+    // Apply consistently across Mon–Sun so daily routine stays unified
+    DAY_ORDER.forEach(dId => {
+      const targetEx = state.plan[dId].exercises[exIdx];
+      if (!targetEx) return;
+      targetEx.defaultReps = r1;
+      targetEx.defaultKg = kg;
+      targetEx.restSec = rest;
+      targetEx.nextExRestSec = rest;
+      targetEx.targetReps = `${r1} → ${r2} → ${r3}`;
+      targetEx.progressiveTargets = [{ reps: r1, kg }, { reps: r2, kg }, { reps: r3, kg }];
+      if (state.logs[dId] && state.logs[dId][targetEx.id]) {
+        const l = state.logs[dId][targetEx.id];
+        if (l.sets[0]) { l.sets[0].reps = r1; l.sets[0].kg = kg; }
+        if (l.sets[1]) { l.sets[1].reps = r2; l.sets[1].kg = kg; }
+        if (l.sets[2]) { l.sets[2].reps = r3; l.sets[2].kg = kg; }
+      }
+    });
     saveState();
     closeModal();
     render();
-    showToast(isEdit ? "Exercise updated" : "Exercise added");
+    showToast("Saved across Mon–Sun");
   };
-
-  const delBtn = document.getElementById("delExBtn");
-  if (delBtn) {
-    delBtn.onclick = () => {
-      dp.exercises.splice(existingIdx, 1);
-      saveState();
-      closeModal();
-      render();
-      showToast("Exercise removed");
-    };
-  }
 }
 
 // =========================================================
@@ -516,7 +468,6 @@ function render() {
   renderChrome();
   const main = document.getElementById("mainContent");
   if (state.activeTab === "train") main.innerHTML = renderTrain();
-  else if (state.activeTab === "library") main.innerHTML = renderLibrary();
   else main.innerHTML = renderProgress();
   bindEvents();
 }
@@ -526,59 +477,48 @@ function bindEvents() {
     const dp = state.plan[state.selectedDay];
 
     document.getElementById("launchLiveCameraBtn").onclick = () => {
-      window.AITrainer.open({ title: `${dp.name} · ${dp.focus}`, autoMode: "camera" });
+      window.AITrainer.open({
+        title: `Daily Belly-Fat Routine (${dp.short})`,
+        autoMode: "camera",
+        enableBoost: state.enableBoost
+      });
+    };
+
+    document.getElementById("launchTimerModeBtn").onclick = () => {
+      window.AITrainer.open({
+        title: `Daily Belly-Fat Routine (${dp.short})`,
+        autoMode: "timer",
+        enableBoost: state.enableBoost
+      });
     };
 
     document.getElementById("launchDemoModeBtn").onclick = () => {
-      window.AITrainer.open({ title: `${dp.name} · ${dp.focus}`, autoMode: "demo" });
+      window.AITrainer.open({
+        title: `Daily Belly-Fat Routine (${dp.short})`,
+        autoMode: "demo",
+        enableBoost: state.enableBoost
+      });
     };
 
-    document.getElementById("addExBtn").onclick = () => openExerciseEditor(null);
-
-    document.querySelectorAll("[data-drill]").forEach(btn => {
-      btn.onclick = () => {
-        const drill = QUICK_DRILLS.find(d => d.id === btn.dataset.drill);
-        if (!drill) return;
-        window.AITrainer.open({
-          title: drill.title,
-          subtitle: drill.subtitle,
-          exercises: deepClone(drill.exercises)
-        });
-      };
-    });
+    document.getElementById("toggleBoostOptBtn").onclick = () => {
+      state.enableBoost = !state.enableBoost;
+      saveState();
+      render();
+      showToast(state.enableBoost ? "Optional 4th Boost Set enabled" : "Pure 20→15→12 autopilot mode");
+    };
 
     document.querySelectorAll("[data-train-ex]").forEach(btn => {
       btn.onclick = () => {
         window.AITrainer.open({
-          title: `${dp.name} · ${dp.focus}`,
-          startExId: btn.dataset.trainEx
+          title: `Daily Belly-Fat Routine (${dp.short})`,
+          startExId: btn.dataset.trainEx,
+          enableBoost: state.enableBoost
         });
       };
     });
 
     document.querySelectorAll("[data-edit-ex]").forEach(el => {
-      el.onclick = () => openExerciseEditor(Number(el.dataset.editEx));
-    });
-  }
-
-  if (state.activeTab === "library") {
-    document.querySelectorAll("[data-libfilter]").forEach(btn => {
-      btn.onclick = () => {
-        state.libFilter = btn.dataset.libfilter;
-        render();
-      };
-    });
-    document.querySelectorAll("[data-lib-train]").forEach(btn => {
-      btn.onclick = () => {
-        const ex = EXERCISE_LIBRARY.find(e => e.id === btn.dataset.libTrain);
-        if (!ex) return;
-        window.AITrainer.open({
-          title: ex.name,
-          subtitle: ex.muscle,
-          exercises: [deepClone(ex)],
-          autoMode: btn.dataset.libMode
-        });
-      };
+      el.onclick = () => openPyramidEditor(Number(el.dataset.editEx));
     });
   }
 
@@ -587,7 +527,7 @@ function bindEvents() {
       const blob = new Blob([JSON.stringify(state, null, 2)], { type: "application/json" });
       const a = document.createElement("a");
       a.href = URL.createObjectURL(blob);
-      a.download = "formcoach-ai-backup.json";
+      a.download = "formcoach-bellyfat-backup.json";
       a.click();
       showToast("Backup JSON downloaded");
     };
@@ -596,7 +536,7 @@ function bindEvents() {
       state = defaultState();
       saveState();
       render();
-      showToast("All workout data cleared");
+      showToast("Weekly logs reset");
     };
   }
 }
@@ -620,7 +560,6 @@ window.DailyGuideBridge = {
   }
 };
 
-// Global navigation & modal bindings
 document.querySelectorAll(".nav-btn").forEach(btn => {
   btn.addEventListener("click", () => {
     state.activeTab = btn.dataset.tab;

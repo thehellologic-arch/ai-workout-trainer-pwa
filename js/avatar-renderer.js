@@ -269,15 +269,137 @@ const POSES = {
     lHip: [0.08, 0.26], rHip: [0.12, 0.28],
     lKn: [0.42, 0.34], rKn: [0.46, 0.36],
     lAn: [0.48, 0.86], rAn: [0.52, 0.86]
+  },
+  // Move 1: Claps Under the Legs (alternating left/right high knee + clap beneath thigh)
+  clap_open: {
+    head: [0, -0.74], neck: [0, -0.56],
+    lSh: [-0.21, -0.50], rSh: [0.21, -0.50],
+    lEl: [-0.42, -0.34], rEl: [0.42, -0.34],
+    lWr: [-0.54, -0.14], rWr: [0.54, -0.14],
+    lHip: [-0.14, 0.04], rHip: [0.14, 0.04],
+    lKn: [-0.15, 0.48], rKn: [0.15, 0.48],
+    lAn: [-0.15, 0.88], rAn: [0.15, 0.88]
+  },
+  clap_left: {
+    head: [0, -0.72], neck: [0, -0.54],
+    lSh: [-0.21, -0.48], rSh: [0.21, -0.48],
+    lEl: [-0.32, -0.10], rEl: [0.26, -0.10],
+    lWr: [-0.14, 0.20], rWr: [-0.08, 0.20],
+    lHip: [-0.14, 0.04], rHip: [0.14, 0.04],
+    lKn: [-0.18, -0.04], rKn: [0.15, 0.48],
+    lAn: [-0.20, 0.38], rAn: [0.15, 0.88]
+  },
+  clap_right: {
+    head: [0, -0.72], neck: [0, -0.54],
+    lSh: [-0.21, -0.48], rSh: [0.21, -0.48],
+    lEl: [-0.26, -0.10], rEl: [0.32, -0.10],
+    lWr: [0.08, 0.20], rWr: [0.14, 0.20],
+    lHip: [-0.14, 0.04], rHip: [0.14, 0.04],
+    lKn: [-0.15, 0.48], rKn: [0.18, -0.04],
+    lAn: [-0.15, 0.88], rAn: [0.20, 0.38]
+  },
+  // Move 2: Same-Side Knee Raises (hands by ears, alternating oblique crunch)
+  ssk_neutral: {
+    head: [0, -0.74], neck: [0, -0.56],
+    lSh: [-0.21, -0.50], rSh: [0.21, -0.50],
+    lEl: [-0.46, -0.56], rEl: [0.46, -0.56],
+    lWr: [-0.22, -0.72], rWr: [0.22, -0.72],
+    lHip: [-0.14, 0.04], rHip: [0.14, 0.04],
+    lKn: [-0.16, 0.48], rKn: [0.16, 0.48],
+    lAn: [-0.16, 0.88], rAn: [0.16, 0.88]
+  },
+  ssk_left: {
+    head: [-0.12, -0.68], neck: [-0.08, -0.52],
+    lSh: [-0.28, -0.38], rSh: [0.16, -0.54],
+    lEl: [-0.44, -0.16], rEl: [0.42, -0.62],
+    lWr: [-0.26, -0.54], rWr: [0.14, -0.74],
+    lHip: [-0.14, 0.04], rHip: [0.14, 0.04],
+    lKn: [-0.44, -0.06], rKn: [0.16, 0.48],
+    lAn: [-0.32, 0.36], rAn: [0.16, 0.88]
+  },
+  ssk_right: {
+    head: [0.12, -0.68], neck: [0.08, -0.52],
+    lSh: [-0.16, -0.54], rSh: [0.28, -0.38],
+    lEl: [-0.42, -0.62], rEl: [0.44, -0.16],
+    lWr: [-0.14, -0.74], rWr: [0.26, -0.54],
+    lHip: [-0.14, 0.04], rHip: [0.14, 0.04],
+    lKn: [-0.16, 0.48], rKn: [0.44, -0.06],
+    lAn: [-0.16, 0.88], rAn: [0.32, 0.36]
+  },
+  // Move 3: Knee Lifts with Downward Press (arms overhead -> press down to raised knee)
+  kdp_up: {
+    head: [0, -0.74], neck: [0, -0.56],
+    lSh: [-0.21, -0.50], rSh: [0.21, -0.50],
+    lEl: [-0.26, -0.78], rEl: [0.26, -0.78],
+    lWr: [-0.18, -1.02], rWr: [0.18, -1.02],
+    lHip: [-0.14, 0.04], rHip: [0.14, 0.04],
+    lKn: [-0.15, 0.48], rKn: [0.15, 0.48],
+    lAn: [-0.15, 0.88], rAn: [0.15, 0.88]
+  },
+  kdp_left: {
+    head: [0, -0.68], neck: [0, -0.52],
+    lSh: [-0.22, -0.46], rSh: [0.22, -0.46],
+    lEl: [-0.30, -0.14], rEl: [0.30, -0.14],
+    lWr: [-0.14, 0.14], rWr: [0.10, 0.14],
+    lHip: [-0.14, 0.04], rHip: [0.14, 0.04],
+    lKn: [-0.18, -0.04], rKn: [0.15, 0.48],
+    lAn: [-0.20, 0.40], rAn: [0.15, 0.88]
+  },
+  kdp_right: {
+    head: [0, -0.68], neck: [0, -0.52],
+    lSh: [-0.22, -0.46], rSh: [0.22, -0.46],
+    lEl: [-0.30, -0.14], rEl: [0.30, -0.14],
+    lWr: [-0.10, 0.14], rWr: [0.14, 0.14],
+    lHip: [-0.14, 0.04], rHip: [0.14, 0.04],
+    lKn: [-0.15, 0.48], rKn: [0.18, -0.04],
+    lAn: [-0.15, 0.88], rAn: [0.20, 0.40]
+  },
+  // Move 4: Squat with Torso Twist (cross-body elbow-to-opposite-knee twist)
+  twist_left: {
+    head: [-0.06, -0.72], neck: [-0.04, -0.54],
+    lSh: [-0.22, -0.50], rSh: [0.12, -0.44],
+    lEl: [-0.42, -0.54], rEl: [-0.08, -0.14],
+    lWr: [-0.20, -0.68], rWr: [-0.02, -0.46],
+    lHip: [-0.14, 0.04], rHip: [0.14, 0.04],
+    lKn: [-0.14, -0.04], rKn: [0.16, 0.48],
+    lAn: [-0.18, 0.40], rAn: [0.16, 0.88]
+  },
+  twist_right: {
+    head: [0.06, -0.72], neck: [0.04, -0.54],
+    lSh: [-0.12, -0.44], rSh: [0.22, -0.50],
+    lEl: [0.08, -0.14], rEl: [0.42, -0.54],
+    lWr: [0.02, -0.46], rWr: [0.20, -0.68],
+    lHip: [-0.14, 0.04], rHip: [0.14, 0.04],
+    lKn: [-0.16, 0.48], rKn: [0.14, -0.04],
+    lAn: [-0.16, 0.88], rAn: [0.18, 0.40]
   }
 };
 
 function getAnimatedPose(avatarKey, timeSec) {
   // Smooth ease-in-out cycle 0..1..0
-  const speed = avatarKey === "jumping_jacks" || avatarKey === "skipping" || avatarKey === "mountain_climber" ? 2.8 : 1.7;
+  const fastKeys = ["jumping_jacks", "skipping", "mountain_climber", "claps_under_legs", "same_side_knee", "knee_down_press"];
+  const speed = fastKeys.includes(avatarKey) ? 2.8 : 1.7;
   const wave = (1 - Math.cos(timeSec * speed)) * 0.5;
+  const altLeft = Math.floor((timeSec * speed) / (Math.PI * 2)) % 2 === 0;
 
   switch (avatarKey) {
+    case "claps_under_legs":
+      return lerpPose(POSES.clap_open, altLeft ? POSES.clap_left : POSES.clap_right, wave);
+    case "same_side_knee":
+      return lerpPose(POSES.ssk_neutral, altLeft ? POSES.ssk_left : POSES.ssk_right, wave);
+    case "knee_down_press":
+      return lerpPose(POSES.kdp_up, altLeft ? POSES.kdp_left : POSES.kdp_right, wave);
+    case "squat_twist": {
+      // 3-phase smooth cycle: squat down -> stand -> twist across -> stand
+      const cycle = (timeSec * 0.52) % 2;
+      const side = Math.floor((timeSec * 0.52) / 2) % 2 === 0 ? POSES.twist_left : POSES.twist_right;
+      if (cycle < 1) {
+        const wSq = (1 - Math.cos(cycle * Math.PI * 2)) * 0.5;
+        return lerpPose(POSES.ssk_neutral, POSES.squat_down, wSq);
+      }
+      const wTw = (1 - Math.cos((cycle - 1) * Math.PI * 2)) * 0.5;
+      return lerpPose(POSES.ssk_neutral, side, wTw);
+    }
     case "jumping_jacks":
       return lerpPose(POSES.stand_neutral, POSES.jj_open, wave);
     case "squat":
@@ -564,6 +686,16 @@ export class AvatarRenderer {
       ctx.moveTo(sh[0], sh[1]);
       ctx.lineTo(hip[0], hip[1]);
       ctx.stroke();
+    } else if (guideType === "knee_high") {
+      // Waist-height target line + upward lift arrows for high knees / claps under legs
+      const hip = pt("lHip");
+      ctx.beginPath();
+      ctx.moveTo(cx - scale * 0.72, hip[1]);
+      ctx.lineTo(cx + scale * 0.72, hip[1]);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      this._drawArrow(ctx, cx - scale * 0.25, hip[1] + scale * 0.34, cx - scale * 0.25, hip[1] + scale * 0.02, dpr);
+      this._drawArrow(ctx, cx + scale * 0.25, hip[1] + scale * 0.34, cx + scale * 0.25, hip[1] + scale * 0.02, dpr);
     } else if (guideType === "feet_wide") {
       const floorY = cy + scale * 0.86;
       ctx.setLineDash([]);
